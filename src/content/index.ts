@@ -8,7 +8,8 @@ import { ART, OBJECT } from '@/content/art';
 import { Checkpoint } from '@/entities/Checkpoint';
 import { Citizen, type CitizenVariant } from '@/entities/Citizen';
 import { Flyer } from '@/entities/enemies/Flyer';
-import { DECKHAND, HELLGUARD, IMP_JAILER, Patroller } from '@/entities/enemies/Patroller';
+import { DECKHAND, HELLGUARD, IMP_JAILER, Patroller, THORNLING } from '@/entities/enemies/Patroller';
+import { SporeShooter } from '@/entities/enemies/SporeShooter';
 import { Pickup } from '@/entities/Pickup';
 import { Chest, Collectible, Crate, Gate, Lever, PressurePlate, createDecor } from '@/entities/Props';
 import { GrapplePoint } from '@/entities/GrapplePoint';
@@ -61,6 +62,8 @@ registerEntity('npc.keeper', (scene, spec) => {
 
 registerEntity('enemy.imp', (scene, spec) => new Patroller(scene, spec.x, spec.y, IMP_JAILER));
 registerEntity('enemy.deckhand', (scene, spec) => new Patroller(scene, spec.x, spec.y, DECKHAND));
+registerEntity('enemy.thornling', (scene, spec) => new Patroller(scene, spec.x, spec.y, THORNLING));
+registerEntity('enemy.spore', (scene, spec) => new SporeShooter(scene, spec.x, spec.y));
 registerEntity('enemy.hellguard', (scene, spec) => new Patroller(scene, spec.x, spec.y, HELLGUARD));
 registerEntity('enemy.bat', (scene, spec) => new Flyer(scene, spec.x, spec.y, 'swoop'));
 registerEntity('enemy.gull', (scene, spec) => new Flyer(scene, spec.x, spec.y, 'dive'));
