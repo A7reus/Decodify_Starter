@@ -1,3 +1,4 @@
+import { ART } from '@/content/art';
 import { Player } from '@/entities/Player';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -6,14 +7,11 @@ import type { GameScene } from '@/scenes/GameScene';
  * │  YOUR CHARACTER LIVES HERE                                       │
  * └──────────────────────────────────────────────────────────────────┘
  *
- * The hero sheet is 8 frames of 32×32 in this order:
+ * The Nerd's sheet (tools/process_art.py → assets/game/hero.png) is 16
+ * frames of 64×64, character feet on the bottom row:
  *
- *   0 idle | 1 2 3 4 run | 5 jump | 6 fall | 7 hurt
- *
- * To use your own art:
- *   1. draw/save a PNG with that exact layout (256×32)
- *   2. load it in PreloadScene:  this.load.spritesheet('my-hero', 'assets/hero.png', { frameWidth: 32, frameHeight: 32 })
- *   3. set `texture: 'my-hero'` below
+ *   0 1 idle | 2-5 run | 6 jump | 7 fall | 8 flip (double jump)
+ *   9 aim | 10 shoot | 11 grapple throw | 12 swing | 13 hurt | 14 down | 15 land
  *
  * To change abilities, subclass Player and return it from `createPlayer`.
  * docs/EXTENDING.md walks through both.
@@ -27,20 +25,30 @@ export interface PlayerSpec {
     jump: number[];
     fall: number[];
     hurt: number[];
+    flip: number[];
+    shoot: number[];
+    throw: number[];
+    swing: number[];
+    down: number[];
   };
   runFrameRate: number;
 }
 
 export const PLAYER_SPEC: PlayerSpec = {
-  // TODO(workshop): change this to your own spritesheet key (challenge 4).
-  texture: 'hero',
-  body: { width: 16, height: 24, offsetX: 8, offsetY: 5 },
+  texture: ART.hero,
+  // Narrower than the art so ledges feel forgiving; feet at frame row 62.
+  body: { width: 18, height: 40, offsetX: 23, offsetY: 22 },
   anims: {
-    idle: [0],
-    run: [1, 2, 3, 4],
-    jump: [5],
-    fall: [6],
-    hurt: [7],
+    idle: [0, 1],
+    run: [2, 3, 4, 5],
+    jump: [6],
+    fall: [7],
+    hurt: [13],
+    flip: [8],
+    shoot: [10, 9],
+    throw: [11],
+    swing: [12],
+    down: [14],
   },
   runFrameRate: 12,
 };

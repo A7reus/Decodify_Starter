@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { backgroundKey, tilesetKey } from '@/content/art';
+import { TILE_FRAME } from '@/utils/autotile';
 import type { Theme } from '@/types';
 
 /**
@@ -8,6 +10,53 @@ import type { Theme } from '@/types';
  */
 export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
   scene.cameras.main.setBackgroundColor(theme.sky);
+
+  // Painted far background from the art pipeline, repeated sideways.
+  const bgKey = theme.tiles ? backgroundKey(theme.tiles) : '';
+  if (bgKey && scene.textures.exists(bgKey)) {
+    const factor = 0.3;
+    const span = widthPx * factor + GAME.WIDTH;
+    for (let x = 0; x < span; x += GAME.WIDTH) {
+      scene.add
+        .image(x, 0, bgKey)
+        .setOrigin(0)
+        .setDisplaySize(GAME.WIDTH, GAME.HEIGHT)
+        .setScrollFactor(factor, 0)
+        .setDepth(DEPTH.background);
+    }
+    return;
+  }
+
+  // Indoor placeholder: the tileset's background-wall tile, darkened, in parallax.
+  const wallKey = theme.tiles ? tilesetKey(theme.tiles) : '';
+  const fallbackKey = theme.tilesFallback ? tilesetKey(theme.tilesFallback.name) : '';
+  const wallTexture = scene.textures.exists(wallKey) ? wallKey : scene.textures.exists(fallbackKey) ? fallbackKey : '';
+  if (theme.backdrop === 'wall' && wallTexture) {
+    const factor = 0.55;
+    const wall = scene.add
+      .tileSprite(0, 0, widthPx * factor + GAME.WIDTH, GAME.HEIGHT * 2, wallTexture, TILE_FRAME.wall)
+      .setOrigin(0)
+      .setScrollFactor(factor, 0.55)
+      .setDepth(DEPTH.background)
+      .setTint(theme.tilesFallback && wallTexture === fallbackKey ? theme.tilesFallback.tint : 0xffffff)
+      .setAlpha(0.55);
+    wall.setTileScale(2, 2);
+    // Pools of torchlight so the wall isn't a flat pattern.
+    const glow = scene.add.graphics().setScrollFactor(factor, 0.55).setDepth(DEPTH.background + 1);
+    for (let x = 160; x < widthPx * factor + GAME.WIDTH; x += 420) {
+      // Many faint rings approximate a soft radial falloff.
+      for (let r = 170; r > 10; r -= 16) {
+        glow.fillStyle(theme.accent, 0.018);
+        glow.fillCircle(x, 210, r);
+      }
+    }
+    return;
+  }
+
+  if (!theme.outdoor && theme.backdrop) {
+    // Indoor theme with no art at all: keep it dark and simple.
+    return;
+  }
 
   // Sun / moon, pinned to the camera.
   const sun = scene.add

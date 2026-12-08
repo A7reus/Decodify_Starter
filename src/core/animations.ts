@@ -14,6 +14,11 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
   create(scene, 'player-jump', frames(spec.anims.jump), 1, 0);
   create(scene, 'player-fall', frames(spec.anims.fall), 1, 0);
   create(scene, 'player-hurt', frames(spec.anims.hurt), 1, 0);
+  create(scene, 'player-flip', frames(spec.anims.flip), 1, 0);
+  create(scene, 'player-shoot', frames(spec.anims.shoot), 8, 0);
+  create(scene, 'player-throw', frames(spec.anims.throw), 1, 0);
+  create(scene, 'player-swing', frames(spec.anims.swing), 1, 0);
+  create(scene, 'player-down', frames(spec.anims.down), 1, 0);
 
   create(
     scene,
