@@ -32,11 +32,12 @@ export class LevelSelectScene extends Phaser.Scene {
     this.cards = [];
     this.selected = 0;
 
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('dungeon');
     createBackground(this, theme, GAME.WIDTH);
+    this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x0c0610, 0.35).setOrigin(0);
 
     this.add
-      .text(GAME.WIDTH / 2, 64, 'Choose a Level', {
+      .text(GAME.WIDTH / 2, 64, 'Choose a Stage', {
         fontFamily: GAME.FONT,
         fontSize: '42px',
         fontStyle: 'bold',
@@ -47,7 +48,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(GAME.WIDTH / 2, 106, 'Beat a level to unlock the next one', {
+      .text(GAME.WIDTH / 2, 106, 'Beat a stage to unlock the next one', {
         fontFamily: GAME.FONT,
         fontSize: '16px',
         color: '#e6f0ff',
