@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
-import { TEX } from '@/core/textures';
+import { PH } from '@/core/placeholders';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
@@ -15,15 +15,15 @@ export class Coin extends Phaser.Physics.Arcade.Image {
   collected = false;
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, TEX.coin);
+    super(scene, x, y, PH.coin);
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
     this.setDepth(DEPTH.items);
     this.body.setAllowGravity(false);
     this.body.setImmovable(true);
-    this.body.setSize(18, 18);
-    this.body.setOffset(3, 3);
+    this.body.setSize(14, 14);
+    this.body.setOffset(1, 1);
 
     scene.groups.coins.add(this);
 

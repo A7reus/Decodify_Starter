@@ -2,12 +2,11 @@ import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 
 /**
- * Base class for anything the player can stomp.
+ * Base class for anything that fights the player.
  *
- * Subclasses implement `tick(time, delta)` and get physics, death handling and
- * a squashed "defeated" animation for free.
- *
- * Adding a new enemy is three small steps — see docs/CHALLENGES.md, challenge 2.
+ * Subclasses implement `tick(time, delta)` and get physics, health, a hurt
+ * flash, death handling and a squashed "defeated" animation for free.
+ * Enemies join `scene.groups.enemies` in their own constructor.
  */
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
@@ -16,6 +15,11 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   points = 100;
   /** How fast the enemy patrols, px/s. */
   speed = 60;
+  hp = 1;
+  /** Damage dealt to the player on contact. */
+  contactDamage = 1;
+  /** Whether landing on it from above hurts it (spiky enemies say no). */
+  stompable = true;
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string, frame = 0) {
     super(scene, x, y, texture, frame);
@@ -32,7 +36,39 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   protected abstract tick(time: number, delta: number): void;
 
-  /** Stomped: flatten, fade, then remove. */
+  /**
+   * Take a hit from a bolt or a stomp. Returns true when this hit killed it.
+   * `fromX` is where the hit came from, for knockback.
+   */
+  hit(damage: number, fromX: number): boolean {
+    if (!this.alive) return false;
+    if (this.blocksHitFrom(fromX)) {
+      this.onBlocked();
+      return false;
+    }
+    this.hp -= damage;
+    if (this.hp <= 0) {
+      this.kill();
+      return true;
+    }
+    this.setTintFill(0xffffff);
+    this.scene.time.delayedCall(70, () => {
+      if (this.active) this.clearTint();
+    });
+    this.body.setVelocityX(this.x < fromX ? -120 : 120);
+    return false;
+  }
+
+  /** Shielded enemies override this to ignore hits from the front. */
+  protected blocksHitFrom(_fromX: number): boolean {
+    return false;
+  }
+
+  protected onBlocked(): void {
+    // Default: nothing.
+  }
+
+  /** Defeated: flatten, fade, then remove. */
   kill(): void {
     if (!this.alive) return;
     this.alive = false;

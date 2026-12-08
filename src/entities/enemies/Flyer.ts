@@ -1,0 +1,92 @@
+import { ensureLoop } from '@/core/anim';
+import { PH } from '@/core/placeholders';
+import { Enemy } from '@/entities/Enemy';
+import { Shot } from '@/entities/Shot';
+import type { GameScene } from '@/scenes/GameScene';
+
+export type FlyerMode = 'swoop' | 'dive' | 'caster';
+
+/**
+ * Airborne enemies. They ignore gravity and drift around a home point.
+ *  - swoop  (bat):   hovers, swoops at the player when close, flies back.
+ *  - dive   (gull):  patrols side to side, dives when the player is below.
+ *  - caster (imp):   hovers at range and lobs fireballs, telegraphed by a flash.
+ */
+export class Flyer extends Enemy {
+  private readonly homeX: number;
+  private readonly homeY: number;
+  private readonly mode: FlyerMode;
+  private phase = Math.random() * Math.PI * 2;
+  private aiState: 'idle' | 'attack' | 'return' = 'idle';
+  private stateUntil = 0;
+  private nextShotAt = 0;
+  private patrolDir = 1;
+
+  constructor(scene: GameScene, x: number, y: number, mode: FlyerMode) {
+    const texture = mode === 'swoop' ? PH.bat : mode === 'dive' ? PH.gull : PH.emberImp;
+    super(scene, x, y, texture, 0);
+    this.mode = mode;
+    this.homeX = x;
+    this.homeY = y;
+    this.hp = mode === 'caster' ? 2 : 1;
+    this.points = mode === 'caster' ? 200 : 120;
+    this.body.setAllowGravity(false);
+    this.body.setSize(24, 20);
+    this.body.setOffset(8, 10);
+    this.play(ensureLoop(scene, texture, mode === 'caster' ? 4 : 8));
+    scene.groups.enemies.add(this);
+  }
+
+  protected tick(time: number, delta: number): void {
+    const scene = this.scene as GameScene;
+    const player = scene.player;
+    const hidden = scene.isPlayerHidden();
+    this.phase += delta / 400;
+    const dx = player ? player.x - this.x : 0;
+    const dy = player ? player.y - this.y : 0;
+    this.setFlipX(dx < 0);
+
+    if (this.mode === 'caster') {
+      this.body.setVelocity(Math.cos(this.phase) * 30, Math.sin(this.phase * 1.3) * 26 + (this.homeY - this.y));
+      if (!hidden && player && Math.hypot(dx, dy) < 380 && time >= this.nextShotAt) {
+        this.nextShotAt = time + 2400;
+        this.setTintFill(0xffd24a); // telegraph
+        scene.time.delayedCall(350, () => {
+          if (!this.active || !this.alive) return;
+          this.clearTint();
+          const len = Math.max(1, Math.hypot(dx, dy));
+          new Shot(scene, this.x, this.y, (dx / len) * 190, (dy / len) * 190);
+        });
+      }
+      return;
+    }
+
+    if (this.aiState === 'idle') {
+      if (this.mode === 'swoop') {
+        this.body.setVelocity(Math.cos(this.phase) * 40, Math.sin(this.phase * 2) * 30 + (this.homeY - this.y) * 2);
+        if (!hidden && player && Math.abs(dx) < 220 && dy > -20 && dy < 200) this.beginAttack(time, dx, dy, 230);
+      } else {
+        if (Math.abs(this.x - this.homeX) > 120) this.patrolDir = Math.sign(this.homeX - this.x);
+        this.body.setVelocity(this.patrolDir * 70, (this.homeY - this.y) * 2);
+        if (!hidden && player && Math.abs(dx) < 90 && dy > 40 && dy < 320) this.beginAttack(time, dx, dy, 320);
+      }
+    } else if (this.aiState === 'attack') {
+      if (time > this.stateUntil || this.body.blocked.down || this.body.blocked.left || this.body.blocked.right) {
+        this.aiState = 'return';
+      }
+    } else {
+      const hx = this.homeX - this.x;
+      const hy = this.homeY - this.y;
+      const len = Math.hypot(hx, hy);
+      if (len < 8) this.aiState = 'idle';
+      else this.body.setVelocity((hx / len) * 110, (hy / len) * 110);
+    }
+  }
+
+  private beginAttack(time: number, dx: number, dy: number, speed: number): void {
+    this.aiState = 'attack';
+    this.stateUntil = time + 900;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    this.body.setVelocity((dx / len) * speed, (dy / len) * speed);
+  }
+}

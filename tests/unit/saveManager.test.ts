@@ -77,3 +77,21 @@ describe('SaveManager', () => {
     expect(second.isUnlocked('1-3')).toBe(true);
   });
 });
+
+describe('SaveManager karma', () => {
+  it('keeps the latest clear per level and sums across levels', () => {
+    const storage = memoryStorage();
+    const save = new SaveManager(storage);
+    save.recordKarma('1', 2);
+    save.recordKarma('3', 1);
+    save.recordKarma('1', 0); // replayed level 1 peacefully
+    expect(save.totalKarma()).toBe(1);
+    expect(new SaveManager(storage).totalKarma()).toBe(1);
+  });
+
+  it('treats old saves without karma as zero', () => {
+    const storage = memoryStorage();
+    storage.setItem('decodify.save.v1', JSON.stringify({ version: 1, unlocked: ['1-1'], best: {} }));
+    expect(new SaveManager(storage).totalKarma()).toBe(0);
+  });
+});
