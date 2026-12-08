@@ -3,7 +3,7 @@
  * Dev helper: boot the game in headless Chromium, run a little script against
  * `window.__DECODIFY__`, and save a screenshot. Needs `npm run dev` running.
  *
- *   [SAVE_JSON='{...}'] node tools/screenshot.mjs out.png "<js run in page>" [waitMs]
+ *   [SAVE_JSON='{...}'] [RUNLOG_JSON='{...}'] node tools/screenshot.mjs out.png "<js run in page>" [waitMs]
  *
  * The page script can be async and may use `game`; examples:
  *   "game.scene.start('Game', { levelId: '1' })"
@@ -23,6 +23,10 @@ page.on('console', (m) => {
 // SAVE_JSON='{...}' seeds the save file before the game boots.
 if (process.env.SAVE_JSON) {
   await page.addInitScript((json) => localStorage.setItem('decodify.save.v1', json), process.env.SAVE_JSON);
+}
+// RUNLOG_JSON='{...}' seeds the run log (what the NPC roasts are based on).
+if (process.env.RUNLOG_JSON) {
+  await page.addInitScript((json) => localStorage.setItem('decodify.runlog.v1', json), process.env.RUNLOG_JSON);
 }
 await page.goto(url);
 await page.waitForFunction(() => window.__DECODIFY__?.isBooted);
