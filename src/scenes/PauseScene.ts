@@ -5,14 +5,14 @@ import { input } from '@/systems/InputManager';
 
 /** Pause overlay. Runs above the frozen game scene. */
 export class PauseScene extends Phaser.Scene {
-  private levelId = '1-1';
+  private levelId = '1';
 
   constructor() {
     super(SCENES.PAUSE);
   }
 
   create(data: { levelId?: string }): void {
-    this.levelId = data.levelId ?? '1-1';
+    this.levelId = data.levelId ?? '1';
     input.clearTransient();
     // The HUD is brought to the top when a level starts; draw over it.
     this.scene.bringToTop();

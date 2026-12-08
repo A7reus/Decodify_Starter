@@ -22,7 +22,7 @@ export interface SaveData {
   karma?: Record<string, number>;
 }
 
-const DEFAULT_UNLOCKED = ['1-1'];
+const DEFAULT_UNLOCKED = ['1'];
 
 function defaultSave(): SaveData {
   return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {}, karma: {} };
