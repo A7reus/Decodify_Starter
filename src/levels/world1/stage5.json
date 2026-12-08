@@ -34,6 +34,60 @@
   ],
   "objects": [
     {
+      "type": "decor",
+      "kind": "banner",
+      "x": 8,
+      "y": 14
+    },
+    {
+      "type": "decor",
+      "kind": "banner",
+      "x": 58,
+      "y": 14
+    },
+    {
+      "type": "decor",
+      "kind": "banner",
+      "x": 122,
+      "y": 14
+    },
+    {
+      "type": "decor",
+      "kind": "banner",
+      "x": 148,
+      "y": 14
+    },
+    {
+      "type": "secret",
+      "kind": "crystal",
+      "x": 42,
+      "y": 3
+    },
+    {
+      "type": "chest",
+      "x": 75,
+      "y": 7,
+      "coins": 12
+    },
+    {
+      "type": "crate",
+      "x": 113,
+      "y": 14,
+      "drop": "shield"
+    },
+    {
+      "type": "plate",
+      "x": 111,
+      "y": 14,
+      "target": "throne"
+    },
+    {
+      "type": "gate",
+      "x": 118,
+      "y": 14,
+      "id": "throne"
+    },
+    {
       "type": "npc.gus",
       "x": 6,
       "y": 14,
