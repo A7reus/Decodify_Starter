@@ -44,10 +44,11 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     // Pools of torchlight so the wall isn't a flat pattern.
     const glow = scene.add.graphics().setScrollFactor(factor, 0.55).setDepth(DEPTH.background + 1);
     for (let x = 160; x < widthPx * factor + GAME.WIDTH; x += 420) {
-      glow.fillStyle(theme.accent, 0.07);
-      glow.fillCircle(x, 200, 150);
-      glow.fillStyle(theme.accent, 0.06);
-      glow.fillCircle(x, 200, 80);
+      // Many faint rings approximate a soft radial falloff.
+      for (let r = 170; r > 10; r -= 16) {
+        glow.fillStyle(theme.accent, 0.018);
+        glow.fillCircle(x, 210, r);
+      }
     }
     return;
   }
