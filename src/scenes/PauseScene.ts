@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
 import { input } from '@/systems/InputManager';
+import { music } from '@/systems/Music';
 
 /** Pause overlay. Runs above the frozen game scene. */
 export class PauseScene extends Phaser.Scene {
@@ -12,6 +13,8 @@ export class PauseScene extends Phaser.Scene {
   }
 
   create(data: { levelId?: string }): void {
+    music.setDucked(true);
+    this.events.once('shutdown', () => music.setDucked(false));
     this.levelId = data.levelId ?? '1';
     input.clearTransient();
     // The HUD is brought to the top when a level starts; draw over it.

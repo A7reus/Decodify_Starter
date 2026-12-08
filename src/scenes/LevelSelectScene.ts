@@ -7,6 +7,7 @@ import { WORLDS, type World } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import type { LevelDef } from '@/types';
+import { music } from '@/systems/Music';
 
 interface Card {
   level: LevelDef;
@@ -28,6 +29,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('dungeon');
     // Phaser reuses this scene object on every visit: drop the previous
     // visit's (destroyed) cards so keyboard selection targets the new ones.
     this.cards = [];

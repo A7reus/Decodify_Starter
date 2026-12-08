@@ -7,6 +7,7 @@ import { save } from '@/systems/SaveManager';
 import { runLog } from '@/systems/RunLog';
 import { sfx } from '@/systems/Sfx';
 import type { RunResult } from '@/types';
+import { music } from '@/systems/Music';
 
 export interface ShopData {
   /** Where ESC goes back to: the stage-clear screen (with its result) or stage select. */
@@ -50,6 +51,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   create(data: ShopData): void {
+    music.play('shop');
     this.data_ = data ?? {};
     this.index = 0;
     this.rows = [];
@@ -168,7 +170,7 @@ export class ShopScene extends Phaser.Scene {
       if (owned.revealed && owned.cursed) {
         if (!save.spendGold(CLEANSE_PRICE)) return this.say(pickQuip(QUIPS.poor));
         save.removeArtifact(artifact.id);
-        sfx.play('drink');
+        sfx.play('spend');
         this.say(pickQuip(QUIPS.cleansed));
       } else {
         this.say(pickQuip(QUIPS.owned));
@@ -183,7 +185,7 @@ export class ShopScene extends Phaser.Scene {
     }
     save.addArtifact({ id: artifact.id, cursed: Math.random() < artifact.curseChance, revealed: false });
     runLog.recordPurchase(artifact.name);
-    sfx.play('coin');
+    sfx.play('spend');
     this.say(pickQuip(QUIPS.bought));
     const row = this.rows[this.index];
     if (row) this.tweens.add({ targets: row, x: 6, duration: 70, yoyo: true });

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { ART } from '@/content/art';
 import { save } from '@/systems/SaveManager';
+import { music } from '@/systems/Music';
 
 const PANELS = [
   'The Nerd and Pookie went on holiday to visit his big brother, Chad. Chad had become king of a demon kingdom. That should have been the first clue.',
@@ -24,6 +25,7 @@ export class StoryScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('dungeon');
     this.index = 0;
     this.leaving = false;
     this.cameras.main.setBackgroundColor(0x0c0610);

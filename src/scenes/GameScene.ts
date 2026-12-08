@@ -33,6 +33,7 @@ import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, RunResult } from '@/types';
+import { music, type TrackName } from '@/systems/Music';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -121,6 +122,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.levelDef = def;
+    this.playStageMusic();
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
@@ -416,7 +418,7 @@ export class GameScene extends Phaser.Scene {
   private harmCitizen(citizen: Citizen): void {
     if (!citizen.hit()) return;
     gameState.killCitizen();
-    sfx.play('kill');
+    sfx.play('scream');
     this.burst(citizen.x, citizen.y, 0xb0a0c0, 8);
     bus.emit('toast', {
       text:
@@ -477,6 +479,18 @@ export class GameScene extends Phaser.Scene {
         if (lines && child.active && !child.hasSpoken) child.setLines([...lines, ...authored]);
       });
     }
+  }
+
+  /** The stage's own theme (also what plays again after a boss falls). */
+  playStageMusic(): void {
+    const tracks: Record<string, TrackName> = {
+      dungeon: 'dungeon',
+      forest: 'forest',
+      port: 'port',
+      mountain: 'mountain',
+      capitol: 'capitol',
+    };
+    music.play(tracks[this.levelDef.theme ?? ''] ?? 'dungeon');
   }
 
   /** How the run log names this stage's spikes and pits. */
@@ -786,6 +800,7 @@ export class GameScene extends Phaser.Scene {
     if (this.wasGrounded && !grounded && body.velocity.y < -200 && !this.player.swinging) {
       this.flashFx(this.player.x, feet, FX.dustSmall, 0.9);
     } else if (!this.wasGrounded && grounded && this.lastFallSpeed > 380) {
+      sfx.play('land');
       this.flashFx(this.player.x, feet, FX.dustBig, Math.min(1.5, this.lastFallSpeed / 500));
     }
     this.wasGrounded = grounded;
@@ -801,6 +816,7 @@ export class GameScene extends Phaser.Scene {
 
   /** The relic a general drops: rises over the Nerd in a golden burst. */
   private showRelic(itemFrame: number): void {
+    sfx.play('relic');
     if (!this.textures.exists(ART.items)) return;
     const x = this.player.x;
     const y = this.player.y - 70;

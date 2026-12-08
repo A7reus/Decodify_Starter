@@ -49,6 +49,7 @@ export class Chad extends Boss {
       body: { width: 60, height: 108 },
       nativeFacing: 1,
       arenaLeft,
+      music: 'final-boss',
     });
     this.floorY = y + GAME.TILE_SIZE / 2;
     this.arenaLeftPx = arenaLeft * GAME.TILE_SIZE;

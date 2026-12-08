@@ -10,6 +10,7 @@ import { createGameTextures } from '@/core/textures';
 import { loadGameArt } from '@/content/art';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
+import { music } from '@/systems/Music';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -86,6 +87,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('dungeon');
     // The disarm timer dies with the scene, so never carry an armed reset
     // into a new visit (one R would otherwise erase progress).
     this.resetArmed = false;

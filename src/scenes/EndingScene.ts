@@ -5,6 +5,7 @@ import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
 import type { RunResult } from '@/types';
 import { formatTime } from './ResultScene';
+import { music } from '@/systems/Music';
 
 /** Portrait frames in `portraits.png`. */
 const FACE = { nerd: 0, pookie: 1, chad: 2, gus: 6, nerdAngry: 7 } as const;
@@ -85,6 +86,8 @@ export class EndingScene extends Phaser.Scene {
   create(data: RunResult): void {
     this.result = data;
     this.route = endingRoute(save.totalKarma());
+    // A gentle forest theme for the hero, the Demon King's own theme for his successor.
+    music.play(this.route === 'pacifist' ? 'forest' : 'final-boss');
     this.pages = PAGES[this.route];
     this.index = 0;
 
