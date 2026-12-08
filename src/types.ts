@@ -98,6 +98,8 @@ export interface GameEvents {
   /** A boss fight began (name, max hp) or its hp changed. */
   'boss:changed': { name: string; hp: number; maxHp: number };
   toast: { text: string };
+  /** A boss speaks before the fight: portrait dialogue in the HUD, one line at a time. */
+  'boss:taunt': { speaker: string; portrait: number; lines: string[]; msPerLine: number };
   'tuning:changed': { key: string; value: number };
 }
 

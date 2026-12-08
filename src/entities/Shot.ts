@@ -10,6 +10,8 @@ import type { GameScene } from '@/scenes/GameScene';
 export class Shot extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
   readonly damage: number;
+  /** What the player calls it ("a fireball"), for the run log. */
+  readonly source: string;
 
   constructor(
     scene: GameScene,
@@ -17,12 +19,13 @@ export class Shot extends Phaser.Physics.Arcade.Sprite {
     y: number,
     vx: number,
     vy: number,
-    options: { damage?: number; texture?: string; frame?: number; lifeMs?: number } = {},
+    options: { damage?: number; texture?: string; frame?: number; lifeMs?: number; source?: string } = {},
   ) {
     // Default: the drawn fireball (FX sheet), or the animated placeholder.
     const look = options.texture ? undefined : pickLook(scene, ART.fx, FX.fireball, PH.fireball);
     super(scene, x, y, options.texture ?? look?.key ?? PH.fireball, options.frame ?? look?.frame ?? 0);
     this.damage = options.damage ?? 1;
+    this.source = options.source ?? 'a fireball';
     scene.add.existing(this);
     scene.physics.add.existing(this);
     scene.groups.enemyShots.add(this);

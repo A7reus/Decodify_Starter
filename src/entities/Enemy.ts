@@ -13,6 +13,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
 
   alive = true;
+  /** What the player calls it ("a bat"), for the run log and the roasts. */
+  label = 'a monster';
   points = 100;
   /** How fast the enemy patrols, px/s. */
   speed = 60;

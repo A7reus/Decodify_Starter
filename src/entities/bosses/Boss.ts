@@ -45,6 +45,7 @@ export abstract class Boss extends Enemy {
     this.options = options;
     this.nativeFacing = options.nativeFacing;
     this.bossName = options.name;
+    this.label = options.name;
     this.maxHp = options.hp;
     this.hp = options.hp;
     this.points = 2000;

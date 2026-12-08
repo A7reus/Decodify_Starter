@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
+import { roast } from '@/ai/roast';
 import { GAME, SCENES } from '@/config/game';
 import { ART, ITEM } from '@/content/art';
 import { ARTIFACTS, ARTIFACT_FRAME, CLEANSE_PRICE, type ArtifactDef } from '@/content/artifacts';
 import { save } from '@/systems/SaveManager';
+import { runLog } from '@/systems/RunLog';
 import { sfx } from '@/systems/Sfx';
 import type { RunResult } from '@/types';
 
@@ -37,6 +39,10 @@ export class ShopScene extends Phaser.Scene {
   private gold!: Phaser.GameObjects.Text;
   private detail!: Phaser.GameObjects.Text;
   private quip!: Phaser.GameObjects.Text;
+  /** Mog's roast of the player's run, shown line by line until the player starts shopping. */
+  private roastTimer?: Phaser.Time.TimerEvent;
+  private shopping = false;
+  private visit = 0;
   private cursor!: Phaser.GameObjects.Rectangle;
 
   constructor() {
@@ -83,6 +89,7 @@ export class ShopScene extends Phaser.Scene {
     this.add.rectangle(560, 40, 370, 70, 0x120a16, 0.85).setOrigin(0).setStrokeStyle(2, 0x8a7a94);
     this.quip = this.add.text(574, 50, '', { fontFamily: GAME.FONT, fontSize: '15px', color: '#f4ecff', wordWrap: { width: 344 } });
     this.say(pickQuip(QUIPS.hello));
+    this.startRoast();
 
     const kb = this.input.keyboard;
     kb?.on('keydown-UP', () => this.move(-1));
@@ -151,6 +158,9 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private buy(): void {
+    // Any business at the counter interrupts Mog's roast.
+    this.shopping = true;
+    this.roastTimer?.remove();
     const artifact = ARTIFACTS[this.index];
     if (!artifact) return;
     const owned = save.artifacts.find((a) => a.id === artifact.id);
@@ -172,6 +182,7 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     save.addArtifact({ id: artifact.id, cursed: Math.random() < artifact.curseChance, revealed: false });
+    runLog.recordPurchase(artifact.name);
     sfx.play('coin');
     this.say(pickQuip(QUIPS.bought));
     const row = this.rows[this.index];
@@ -181,6 +192,42 @@ export class ShopScene extends Phaser.Scene {
 
   private say(text: string): void {
     this.quip.setText(`Mog: ${text}`);
+  }
+
+  /**
+   * Mog teases the player about the run so far: template lines at once, the
+   * AI's version if it arrives while the player is still just browsing.
+   */
+  private startRoast(): void {
+    this.shopping = false;
+    const visit = ++this.visit;
+    const mog = roast('mog', "Mog's curio shop, where the Nerd spends his coins between stages.", 2);
+    // Mog's greeting stays up for a moment. By then the model has usually
+    // answered; if not, Mog uses his own words and the AI lines follow later.
+    let greeted = false;
+    let aiLines: string[] | null = null;
+    this.time.delayedCall(1800, () => {
+      greeted = true;
+      this.playRoast(aiLines ?? mog.lines, visit);
+    });
+    void mog.ai.then((lines) => {
+      if (!lines || visit !== this.visit || !this.sys.isActive()) return;
+      aiLines = lines;
+      if (greeted) this.playRoast(lines, visit);
+    });
+  }
+
+  private playRoast(lines: string[], visit: number): void {
+    if (lines.length === 0 || this.shopping || visit !== this.visit) return;
+    this.roastTimer?.remove();
+    let i = 0;
+    const next = () => {
+      if (this.shopping || visit !== this.visit) return;
+      this.say(lines[i] ?? '');
+      i += 1;
+      if (i < lines.length) this.roastTimer = this.time.delayedCall(4500, next);
+    };
+    next();
   }
 
   private leave(): void {

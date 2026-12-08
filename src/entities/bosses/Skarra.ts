@@ -89,6 +89,7 @@ export class Skarra extends Boss {
         const a = base + off;
         const blade = new Shot(scene, this.x + this.facing * 30, this.y + 10, Math.cos(a) * 250, Math.sin(a) * 250, {
           lifeMs: 3000,
+          source: "Skarra's wind blades",
           ...(drawn ? { texture: ART.fx, frame: FX.wind } : {}),
         });
         blade.setScale(1.3).setRotation(a - (blade.flipX ? Math.PI : 0));
@@ -144,6 +145,7 @@ export class Skarra extends Boss {
         scene.time.delayedCall(i * 170, () => {
           const shard = new Shot(scene, x, this.floorY - 440, 0, 240, {
             lifeMs: 3000,
+            source: "Skarra's hailstorm",
             ...(drawn ? { texture: ART.fx, frame: FX.ice } : {}),
           });
           shard.setRotation(Math.PI / 2);

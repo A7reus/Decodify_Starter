@@ -5,6 +5,7 @@ import { sfx } from '@/systems/Sfx';
 import type { GameScene } from '@/scenes/GameScene';
 
 export const GOLEM: PatrolConfig = {
+  label: 'a rock golem',
   texture: PH.hellguard,
   hp: 7,
   speed: 32,
@@ -73,7 +74,7 @@ export class Golem extends Patroller {
     const player = scene.player;
     const grounded = player.body.blocked.down;
     if (grounded && Math.abs(player.x - this.x) < SHOCK_RANGE && Math.abs(player.body.bottom - this.body.bottom) < 24 && !scene.isPlayerHidden()) {
-      scene.hurtPlayer(this.x, 1);
+      scene.hurtPlayer(this.x, 1, "a rock golem's ground slam");
     }
   }
 }

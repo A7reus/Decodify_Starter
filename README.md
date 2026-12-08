@@ -65,6 +65,44 @@ Touch devices get on-screen buttons automatically.
 - **New screens.** A HUD with hearts, potions, effect timers and the boss bar. A "knocked out" screen when you lose every heart. A stage-clear screen with time, falls and innocents harmed. A dialogue-driven ending with character portraits.
 - **Bug fixes** to the starter, each with a regression test: level restart rollback, spring launches being clipped, pausing during death, input getting stuck, and others. See the git history.
 
+## AI feature: the roast
+
+The characters remember how you play and tease you about it.
+
+- **Mog's shop:** after the greeting, Mog roasts your run so far, until you start shopping.
+- **Old Gus and Mog in the stages:** their first lines are a jab at your record. Then they give their usual advice.
+- **Chad, before the final battle:** a portrait speech in the throne room, roasting the whole run. He does not attack (or take damage) while he gloats.
+
+**What they roast.** A run log (`src/systems/RunLog.ts`, saved in `localStorage`) records:
+
+- what hit you and what knocked you out, for example "a bat" or "the lava";
+- secrets you walked past, such as Pookie's scrunchie;
+- coins and chests you missed, and potions you left behind;
+- innocents harmed, cursed artifacts bought, and stages you needed several tries for.
+
+`roastFacts()` ranks these by how much they sting.
+
+**What the model decides and what the game guarantees.** The model (`openai/gpt-oss-120b` on Groq by default) only chooses the wording. It gets the top facts and a persona, with orders to use only those facts and quote numbers as given. The reply is cleaned up and capped at bubble size (`src/ai/roast.ts`).
+
+Every roast also has hand-written templates built from the same facts:
+
+- The templates show at once. The AI version replaces them only if it arrives in time.
+- With the AI offline, slow or saying nonsense, you still get a roast based on your record. Nothing waits on the network.
+- A player with a clean record gets Chad's authored speech instead.
+
+An e2e test blocks the AI and checks this fallback.
+
+**Setup (optional).** Copy `.env.example` to `.env.local`. For Groq:
+
+```dotenv
+FREELLMAPI_URL=https://api.groq.com/openai
+AI_API_KEY=your-groq-key
+VITE_AI_BASE_URL=/llm/v1
+VITE_AI_MODEL=openai/gpt-oss-120b
+```
+
+`AI_API_KEY` has no `VITE_` prefix, so it is never bundled. The Vite dev proxy adds it on the server side, so the browser never sees it. A local FreeLLMAPI gateway also works (see `docs/AI.md`).
+
 ## How it is built
 
 - **Levels are JSON** (`src/levels/world1/stage*.json`): an ASCII map plus objects (`enemy.deckhand`, `boss.bilgefang`, `grapple`, `potion`, `citizen`, `checkpoint`…), all registered in `src/content/index.ts`. `npm run validate` checks every level.

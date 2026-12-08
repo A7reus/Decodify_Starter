@@ -26,6 +26,10 @@ export interface AskOptions {
   /** Extra system instructions prepended to the prompt. */
   system?: string;
   temperature?: number;
+  /** Give up sooner than the default 25 s. */
+  timeoutMs?: number;
+  /** For reasoning models that accept it (e.g. gpt-oss): 'low' answers faster. */
+  reasoningEffort?: 'low' | 'medium' | 'high';
 }
 
 interface ChatMessage {
@@ -57,7 +61,7 @@ export function aiConfig(): AiConfig {
 export async function ask(prompt: string, options: AskOptions = {}): Promise<string | null> {
   const { baseUrl, apiKey, model } = aiConfig();
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? REQUEST_TIMEOUT_MS);
 
   const messages: ChatMessage[] = [];
   if (options.system) messages.push({ role: 'system', content: options.system });
@@ -74,6 +78,7 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
         model,
         messages,
         temperature: options.temperature ?? 0.7,
+        ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
       }),
       signal: controller.signal,
     });

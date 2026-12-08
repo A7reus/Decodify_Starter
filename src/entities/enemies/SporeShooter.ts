@@ -25,6 +25,7 @@ export class SporeShooter extends Enemy {
     super(scene, x, drawn ? y + footShift(BODY, ENEMY_FRAME_SIZE) : y, drawn ? ART.spore : PH.imp, 0);
     this.drawn = drawn;
     this.hp = 3;
+    this.label = 'a spore shooter';
     this.points = 175;
     this.speed = 0;
     if (drawn) {
@@ -77,7 +78,7 @@ export class SporeShooter extends Enemy {
     const vx = dx / flight;
     const vy = (dy - 0.5 * gravity * flight * flight) / flight;
     const look = scene.textures.exists(ART.fx) ? { texture: ART.fx, frame: FX.spore } : {};
-    const shot = new Shot(scene, sx, sy, vx, vy, { ...look, lifeMs: 2600 });
+    const shot = new Shot(scene, sx, sy, vx, vy, { ...look, lifeMs: 2600, source: 'a spore' });
     shot.body.setAllowGravity(true);
     shot.body.setGravityY(gravity - scene.physics.world.gravity.y);
     scene.tweens.add({ targets: shot, angle: dir * 360, duration: 900, repeat: -1 });

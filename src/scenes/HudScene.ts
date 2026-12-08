@@ -126,6 +126,7 @@ export class HudScene extends Phaser.Scene {
       bus.on('effect:changed', ({ effect, durationMs }) => this.startTimer(effect, durationMs)),
       bus.on('boss:changed', ({ name, hp, maxHp }) => this.showBoss(name, hp, maxHp)),
       bus.on('toast', ({ text }) => this.showToast(text)),
+      bus.on('boss:taunt', (taunt) => this.showTaunt(taunt.speaker, taunt.portrait, taunt.lines, taunt.msPerLine)),
     );
 
     if (level?.hint) {
@@ -259,6 +260,57 @@ export class HudScene extends Phaser.Scene {
     for (const part of [this.boss.bar, this.boss.name, this.boss.frame]) part.setVisible(true);
     this.boss.name.setText(name);
     this.tweens.add({ targets: this.boss.bar, scaleX: Math.max(0, hp / maxHp), duration: 160 });
+  }
+
+  /** A boss's pre-fight speech: portrait, name, and the lines typed out one by one. */
+  private showTaunt(speaker: string, portrait: number, lines: string[], msPerLine: number): void {
+    if (lines.length === 0) return;
+    const w = 720;
+    const h = 104;
+    const x = (GAME.WIDTH - w) / 2;
+    // Up top, under the HUD bar, so it never hides the fight.
+    const y = BAR_H + 66;
+    const parts: Array<Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image | Phaser.GameObjects.Text> = [];
+    const panel = this.add.rectangle(x, y, w, h, 0x120a16, 0.92).setOrigin(0).setStrokeStyle(2, 0xc0392b);
+    parts.push(panel);
+    let textX = x + 18;
+    if (this.textures.exists(ART.portraits)) {
+      parts.push(this.add.image(x + 14, y + 12, ART.portraits, portrait).setOrigin(0).setDisplaySize(80, 80));
+      textX = x + 110;
+    }
+    const name = this.add.text(textX, y + 12, speaker.toUpperCase(), {
+      fontFamily: GAME.FONT,
+      fontSize: '15px',
+      fontStyle: 'bold',
+      color: '#ff8a8a',
+    });
+    const body = this.add.text(textX, y + 36, '', {
+      fontFamily: GAME.FONT,
+      fontSize: '17px',
+      color: '#f4ecff',
+      wordWrap: { width: x + w - textX - 18 },
+      lineSpacing: 2,
+    });
+    parts.push(name, body);
+    for (const part of parts) part.setDepth(DEPTH.hud + 5).setAlpha(0);
+    this.tweens.add({ targets: parts, alpha: 1, duration: 200 });
+
+    lines.forEach((line, i) => {
+      this.time.delayedCall(i * msPerLine, () => {
+        if (!body.active) return;
+        // Typewriter: reveal the line a few characters at a time.
+        let shown = 0;
+        body.setText('');
+        this.time.addEvent({
+          delay: 22,
+          repeat: line.length - 1,
+          callback: () => body.active && body.setText(line.slice(0, ++shown)),
+        });
+      });
+    });
+    this.time.delayedCall(lines.length * msPerLine, () =>
+      this.tweens.add({ targets: parts, alpha: 0, duration: 300, onComplete: () => parts.forEach((part) => part.destroy()) }),
+    );
   }
 
   private showToast(text: string): void {

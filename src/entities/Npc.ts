@@ -79,6 +79,16 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
    * Use this for dynamic dialogue: give the NPC fallback lines in level JSON,
    * then swap in generated lines when (and if) they arrive. See docs/AI.md.
    */
+  /** The current dialogue, in order. */
+  get dialogue(): readonly string[] {
+    return this.lines;
+  }
+
+  /** True once the player has heard at least one line. */
+  get hasSpoken(): boolean {
+    return this.lineIndex > 0;
+  }
+
   setLines(lines: string[]): void {
     if (lines.length === 0) return;
     this.lines = lines;

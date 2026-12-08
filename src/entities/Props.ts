@@ -92,6 +92,9 @@ export class Crate extends FloorProp implements Shootable {
 /** Treasure chest: opens on touch for a pile of coins (and maybe a potion). */
 export class Chest extends FloorProp implements Touchable {
   private opened = false;
+  get isOpen(): boolean {
+    return this.opened;
+  }
   constructor(
     scene: GameScene,
     x: number,
