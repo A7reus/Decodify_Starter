@@ -4,6 +4,7 @@ import { ART } from '@/content/art';
 import { PH } from '@/core/placeholders';
 import { IMP_JAILER, Patroller } from '@/entities/enemies/Patroller';
 import { Shot } from '@/entities/Shot';
+import { sfx } from '@/systems/Sfx';
 import type { GameScene } from '@/scenes/GameScene';
 import { Boss, pick } from './Boss';
 
@@ -121,6 +122,7 @@ export class Chad extends Boss {
     this.busyUntil = scene.time.now + 1400;
     this.contactDamage = 2;
     scene.cameras.main.shake(600, 0.012);
+    sfx.play('roar');
     scene.cameras.main.flash(250, 160, 40, 255);
     scene.events.emit('chad:phase2');
   }

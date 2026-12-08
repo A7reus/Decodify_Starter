@@ -4,6 +4,7 @@ import { bus } from '@/core/EventBus';
 import type { GrapplePoint } from '@/entities/GrapplePoint';
 import { PLAYER_ANIM, type Player } from '@/entities/Player';
 import { input } from '@/systems/InputManager';
+import { sfx } from '@/systems/Sfx';
 
 /** How far the hook reaches, px. */
 export const GRAPPLE_RANGE = 260;
@@ -103,6 +104,7 @@ export class Grapple {
     player.swinging = true;
     player.body.setAllowGravity(false);
     player.playAction(PLAYER_ANIM.throw, 160);
+    sfx.play('hook');
   }
 
   private swing(delta: number): void {
