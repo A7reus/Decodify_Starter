@@ -93,8 +93,8 @@
       "y": 14,
       "lines": [
         "You made it to the Capitol, lad! Chad's throne is at the far end.",
-        "The chasms are lava. Hook the glowing rings with K and swing across.",
-        "Hold left or right to pump the swing. Jump to let go.",
+        "The chasms are lava. K hooks a glowing ring and pulls you up to it.",
+        "Hanging on? Space jumps off. Hold a direction to leap that way. The hook bites enemies too.",
         "Hellguards block bolts with their shields. Get behind them.",
         "The nobles are only scared. Spare them if you can."
       ]
@@ -346,5 +346,5 @@
     "grapple",
     "doublejump"
   ],
-  "hint": "The Capitol. Swing over the lava with the grapple (K). Chad waits on his throne."
+  "hint": "The Capitol. Hook the rings over the lava with K, then jump from ring to ring. Chad waits on his throne."
 }

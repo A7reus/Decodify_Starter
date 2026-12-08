@@ -41,7 +41,7 @@
         "Mount Zaltana. Skarra the harpy rules these peaks.",
         "Golems are slow, but when the fists go up, get in the air!",
         "Frost wisps throw ice. They shatter like glass if you shoot them.",
-        "The crevasses are full of icicles. Swing across with the grapple (K).",
+        "The crevasses are full of icicles. Hook a ring with K, hang on, then jump to the next.",
         "Beat Skarra and her feathers will carry you twice as high."
       ]
     },
@@ -329,5 +329,5 @@
   "abilities": [
     "grapple"
   ],
-  "hint": "Mount Zaltana. Swing over the crevasses with K. Jump when a golem raises its fists."
+  "hint": "Mount Zaltana. K hooks the rings over the crevasses; Space jumps off. Jump when a golem raises its fists."
 }
