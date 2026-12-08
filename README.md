@@ -23,7 +23,7 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 | Jump (hold for higher) | `Space`, `W`, `Z`, or Up |
 | Double jump (once learned) | jump again in mid-air |
 | Shoot the crossbow | `J` or `X` |
-| Grapple hook (once learned) | `K` or `C` near a glowing ring; jump or `K` again to let go |
+| Grapple hook (once learned) | `K` or `C`, on the ground or in the air: zips you to a glowing ring, or bites an enemy. While hanging, `Space` jumps off (hold a direction to leap that way); `K` or `Down` drops |
 | Drink a potion | `1` health, `2` shield, `3` invisibility |
 | Talk | walk up to a character |
 | Pause / restart | `Esc` or `P` / `R` |
@@ -41,8 +41,8 @@ Touch devices get on-screen buttons automatically.
 | 1 | **The Dungeon** | Tutorial with Old Gus: movement, the crossbow, lanterns (checkpoints), potions, imp jailers and bats. |
 | 2 | **Elior Forest** | Thornlings you must never stomp, spore shooters that lob arcing spores, mushroom springs up to the canopy, a ravine, and a locked gate whose key hides in a crate. |
 | 3 | **Port City** | Townsfolk to protect, charging deckhands, diving gulls, the open sea, and the boss **Admiral Bilgefang**. Beating him teaches you the **grapple hook**. |
-| 4 | **Mount Zaltana** | Grapple swings over icicle crevasses, rock golems that slam the ground (be in the air when the fists come down), ice-throwing frost wisps, and the harpy boss **General Skarra**. Beating her teaches you the **double jump**. |
-| 5 | **The Capitol** | Lava chasms crossed by swinging between rings, shielded hellguards, fireball-casting ember imps, and the two-phase final boss **Chad, the Demon King**. Pookie waits in a cage behind his throne. |
+| 4 | **Mount Zaltana** | Grapple hops over icicle crevasses, rock golems that slam the ground (be in the air when the fists come down), ice-throwing frost wisps, and the harpy boss **General Skarra**. Beating her teaches you the **double jump**. |
+| 5 | **The Capitol** | Lava chasms crossed by hooking from ring to ring, shielded hellguards, fireball-casting ember imps, and the two-phase final boss **Chad, the Demon King**. Pookie waits in a cage behind his throne. |
 
 ## What changed from the starter
 
@@ -58,7 +58,7 @@ Touch devices get on-screen buttons automatically.
 - **Props and secrets.** Crates to shoot open, chests, keys and locked gates, levers and pressure plates, signs, and one hidden secret per stage.
 - **Game feel.** Enemies flash white and red and squash when hit, damage numbers pop up, flyers drop out of the sky and land before fading, golems shake the screen, and dust puffs at your feet when you jump and land.
 - **Double jump.** Learned from Skarra; a puff of wind marks the second jump.
-- **Grapple hook.** Swinging is a real pendulum: pump by holding the direction you are swinging in, then let go to keep your momentum. Walls and floors still block you while you swing.
+- **Grapple hook.** Thrown from the ground or mid-air at the nearest ring or enemy in front of you (a reticle shows what it will hit, and walls block the line). On a ring, the Nerd is reeled in smoothly and hangs there; `Space` jumps off (and refills the double jump once you have it), so you can chain ring to ring. On an enemy, the hook deals 2 damage and snaps back.
 - **New look.** Everything you see was generated for this game (see credits): characters, enemies, bosses, tilesets, items, effects, HUD parts, exit doors, the logo, painted parallax backgrounds and full-screen illustrations. Tiles autotile from their neighbours. If a sheet is missing, a code-drawn placeholder takes its place, so the game never shows a broken image.
 - **Story.** An illustrated intro tells how Chad ambushed the Nerd and Pookie. The title screen and the kingdom-map stage select use their own illustrations, and each ending has its own final picture.
 - **Music and sound.**
