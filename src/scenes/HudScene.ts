@@ -21,6 +21,7 @@ export class HudScene extends Phaser.Scene {
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
+  private toastTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super(SCENES.HUD);
@@ -123,6 +124,9 @@ export class HudScene extends Phaser.Scene {
 
   private showToast(text: string): void {
     this.tweens.killTweensOf(this.toast);
+    // Cancel the previous toast's fade-out so it cannot cut this one short.
+    this.toastTimer?.remove(false);
+    this.toastTimer = undefined;
     this.toast.setText(text).setAlpha(0);
 
     this.tweens.add({
@@ -130,7 +134,7 @@ export class HudScene extends Phaser.Scene {
       alpha: 1,
       duration: 180,
       onComplete: () => {
-        this.time.delayedCall(4200, () => {
+        this.toastTimer = this.time.delayedCall(4200, () => {
           this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
         });
       },
