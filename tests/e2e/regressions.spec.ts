@@ -105,7 +105,7 @@ test('R during the death animation does not restart the level', async ({ page })
   // The Nerd then respawns on his own, healed, with one fall counted.
   await expect
     .poll(() => page.evaluate(() => (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.getScene('Game').dying as boolean), {
-      timeout: 8000,
+      timeout: 15000,
     })
     .toBe(false);
   const state = await page.evaluate(() => {

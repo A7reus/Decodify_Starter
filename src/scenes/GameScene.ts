@@ -479,7 +479,37 @@ export class GameScene extends Phaser.Scene {
     this.player.kill();
     this.cameras.main.shake(140, 0.009);
     sfx.play('death');
-    this.time.delayedCall(900, () => this.respawnPlayer());
+    if (!this.textures.exists(ART.gameOver)) {
+      this.time.delayedCall(900, () => this.respawnPlayer());
+      return;
+    }
+    // Out of hearts: a beat on the "knocked out" illustration, then back to the lantern.
+    this.time.delayedCall(600, () => this.showKnockout());
+    this.time.delayedCall(1700, () => this.respawnPlayer());
+  }
+
+  private showKnockout(): void {
+    if (this.finished) return;
+    const art = this.add.image(0, 0, ART.gameOver).setOrigin(0).setDisplaySize(GAME.WIDTH, GAME.HEIGHT);
+    const label = this.add
+      .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 - 20, 'KNOCKED OUT', {
+        fontFamily: GAME.FONT,
+        fontSize: '48px',
+        fontStyle: 'bold',
+        color: '#ff8a8a',
+        stroke: '#1a1020',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5);
+    const sub = this.add
+      .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 + 30, 'Back to the last lantern...', { fontFamily: GAME.FONT, fontSize: '18px', color: '#f4ecff' })
+      .setOrigin(0.5);
+    const parts = [art, label, sub];
+    for (const part of parts) part.setScrollFactor(0).setDepth(DEPTH.overlay + 10).setAlpha(0);
+    this.tweens.add({ targets: parts, alpha: 1, duration: 220 });
+    this.time.delayedCall(1100, () =>
+      this.tweens.add({ targets: parts, alpha: 0, duration: 300, onComplete: () => parts.forEach((x) => x.destroy()) }),
+    );
   }
 
   private respawnPlayer(): void {
