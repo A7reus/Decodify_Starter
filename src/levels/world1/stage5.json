@@ -343,7 +343,8 @@
     }
   ],
   "abilities": [
-    "grapple"
+    "grapple",
+    "doublejump"
   ],
   "hint": "The Capitol. Swing over the lava with the grapple (K). Chad waits on his throne."
 }
