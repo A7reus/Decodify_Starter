@@ -20,12 +20,14 @@ export interface SaveData {
   best: Record<string, BestEntry>;
   /** Citizens killed on the latest clear of each level (decides the ending). */
   karma?: Record<string, number>;
+  /** Techniques learned from defeated generals (grapple, doublejump). */
+  abilities?: string[];
 }
 
 const DEFAULT_UNLOCKED = ['1'];
 
 function defaultSave(): SaveData {
-  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {}, karma: {} };
+  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {}, karma: {}, abilities: [] };
 }
 
 function detectStorage(): StorageLike | null {
@@ -72,6 +74,7 @@ export class SaveManager {
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
       karma: raw.karma && typeof raw.karma === 'object' ? raw.karma : {},
+      abilities: Array.isArray(raw.abilities) ? raw.abilities.filter((a) => typeof a === 'string') : [],
     };
   }
 
@@ -90,6 +93,7 @@ export class SaveManager {
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
       karma: { ...this.data.karma },
+      abilities: [...(this.data.abilities ?? [])],
     };
   }
 
@@ -124,6 +128,16 @@ export class SaveManager {
   /** Citizens killed across the latest clear of every level. */
   totalKarma(): number {
     return Object.values(this.data.karma ?? {}).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
+  }
+
+  hasAbility(ability: string): boolean {
+    return (this.data.abilities ?? []).includes(ability);
+  }
+
+  unlockAbility(ability: string): void {
+    if (this.hasAbility(ability)) return;
+    this.data.abilities = [...(this.data.abilities ?? []), ability];
+    this.persist();
   }
 
   bestFor(levelId: string): BestEntry | undefined {
