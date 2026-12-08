@@ -26,6 +26,7 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 | Drink a potion | `1` health, `2` shield, `3` invisibility |
 | Talk | walk up to a character |
 | Pause / restart | `Esc` or `P` / `R` |
+| Mute sound | `M` |
 | Unlock all stages (Stage Select) | `U` |
 | Tuning panel | `~` (backtick) |
 
@@ -52,6 +53,7 @@ Stages 2 (Elior Forest) and 4 (Mount Zaltana, with the double jump) are planned.
   - **Chad** slams fire waves, casts fireball spreads and summons imps. At half health he takes his winged form and dives, rains fire and throws a slow giant orb.
 - **Grapple hook.** Swinging is a real pendulum: pump by holding the direction you are swinging in, then let go to keep your momentum. Walls and floors still block you while you swing.
 - **New look.** All characters, enemies, bosses, tilesets, portraits and painted parallax backgrounds were generated for this game (see credits). Tiles autotile from their neighbours. Missing art falls back to code-drawn placeholders, so the game never shows a broken image.
+- **Sound.** Every action has a sound effect, synthesised live with WebAudio (`src/systems/Sfx.ts`), so there are no audio files to load. It stays silent and safe where audio is unavailable.
 - **New screens.** A HUD with hearts, potions, effect timers and the boss bar. A stage-clear screen with time, falls and innocents harmed. A dialogue-driven ending with character portraits.
 - **Bug fixes** to the starter, each with a regression test: level restart rollback, spring launches being clipped, pausing during death, input getting stuck, and others. See the git history.
 

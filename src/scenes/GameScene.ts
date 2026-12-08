@@ -25,6 +25,7 @@ import { Grapple } from '@/systems/Grapple';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { sfx } from '@/systems/Sfx';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, RunResult } from '@/types';
 
@@ -274,6 +275,7 @@ export class GameScene extends Phaser.Scene {
     kb?.on('keydown-ONE', () => this.drinkPotion('health'));
     kb?.on('keydown-TWO', () => this.drinkPotion('shield'));
     kb?.on('keydown-THREE', () => this.drinkPotion('ghost'));
+    kb?.on('keydown-M', () => bus.emit('toast', { text: sfx.toggleMute() ? 'Sound off (M)' : 'Sound on (M)' }));
     kb?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
@@ -288,6 +290,7 @@ export class GameScene extends Phaser.Scene {
     const dir = this.player.direction;
     new Bolt(this, this.player.x + dir * 22, this.player.y + 6, dir);
     this.player.playAction(PLAYER_ANIM.shoot, 180);
+    sfx.play('shoot');
   }
 
   private boltHitsEnemy(bolt: Bolt, enemy: Enemy): void {
@@ -295,6 +298,7 @@ export class GameScene extends Phaser.Scene {
     bolt.consume();
     const killed = enemy.hit(1, bolt.x - bolt.dir * 20);
     this.burst(enemy.x, enemy.y, killed ? 0x9a6cff : 0xffffff, killed ? 10 : 4);
+    sfx.play(killed ? 'kill' : 'hit');
     if (killed) gameState.addScore(enemy.points);
   }
 
@@ -315,6 +319,7 @@ export class GameScene extends Phaser.Scene {
       player.bounce();
       this.burst(enemy.x, enemy.y, 0x9a6cff, killed ? 10 : 5);
       this.cameras.main.shake(70, 0.0035);
+      sfx.play(killed ? 'kill' : 'stomp');
       if (killed) gameState.addScore(enemy.points);
       return;
     }
@@ -335,6 +340,7 @@ export class GameScene extends Phaser.Scene {
   private harmCitizen(citizen: Citizen): void {
     if (!citizen.hit()) return;
     gameState.killCitizen();
+    sfx.play('kill');
     this.burst(citizen.x, citizen.y, 0xb0a0c0, 8);
     bus.emit('toast', {
       text:
@@ -351,6 +357,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.player.hurt(fromX, this.time.now)) return;
     this.burst(this.player.x, this.player.y, 0xff6b6b, 5);
     this.cameras.main.shake(90, 0.004);
+    sfx.play('hurt');
     if (!gameState.damage(amount)) this.killPlayer();
   }
 
@@ -359,6 +366,7 @@ export class GameScene extends Phaser.Scene {
     if (this.dying || this.finished) return;
     if (this.player.isInvulnerable(this.time.now) && this.player.y <= this.level.heightPx) return;
     this.cameras.main.shake(120, 0.006);
+    sfx.play('hurt');
     this.burst(this.player.x, Math.min(this.player.y, this.level.heightPx), 0xff6b6b, 6);
     if (!gameState.damage(1)) {
       this.killPlayer();
@@ -392,12 +400,14 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    sfx.play('coin');
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
   private handlePickup(pickup: Pickup): void {
     if (!pickup.collect()) return;
     gameState.addPotion(pickup.kind);
+    sfx.play('potion');
     const names: Record<PotionKind, string> = {
       health: 'Health Potion (press 1)',
       shield: 'Invincibility Potion (press 2)',
@@ -414,6 +424,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (!gameState.usePotion(kind)) return;
+    sfx.play('drink');
     const now = this.time.now;
     if (kind === 'health') {
       gameState.heal(HEAL_AMOUNT);
@@ -438,6 +449,7 @@ export class GameScene extends Phaser.Scene {
     if (!checkpoint.activate()) return;
     this.respawnPoint = { x: checkpoint.x, y: checkpoint.y - 40 };
     gameState.heal(gameState.maxHp);
+    sfx.play('checkpoint');
     bus.emit('toast', { text: 'Lantern lit: you will return here. Health restored.' });
     this.burst(checkpoint.x, checkpoint.y - 34, 0x7ff5e0, 12);
   }
@@ -448,6 +460,7 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    sfx.play('spring');
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
@@ -458,6 +471,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
     this.player.kill();
     this.cameras.main.shake(140, 0.009);
+    sfx.play('death');
     this.time.delayedCall(900, () => this.respawnPlayer());
   }
 
@@ -496,6 +510,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
+    sfx.play('clear');
     this.cameras.main.flash(180, 255, 255, 255);
 
     this.time.delayedCall(550, () => this.finishRun());
@@ -536,6 +551,7 @@ export class GameScene extends Phaser.Scene {
     }
     bars.setAlpha(0);
     this.tweens.add({ targets: bars, alpha: 1, duration: 300 });
+    sfx.play('gate');
     // Shove the player off the wall if they stood on its column.
     if (this.player.x < x + size + 12) this.player.x = x + size + 14;
     // A fall during the fight must not respawn outside the sealed wall.
@@ -546,6 +562,7 @@ export class GameScene extends Phaser.Scene {
   /** A general falls: learn their technique and open the way out. */
   onBossDefeated(ability: string): void {
     save.unlockAbility(ability);
+    sfx.play('boom');
     this.level.goal?.unseal();
     const names: Record<string, string> = {
       grapple: 'GRAPPLE HOOK learned! Press K near a glowing ring to swing.',
@@ -558,6 +575,7 @@ export class GameScene extends Phaser.Scene {
   /** Chad is beaten: the cage opens and the exit leads to the ending. */
   onFinalBossDefeated(): void {
     this.finale = true;
+    sfx.play('boom');
     this.level.goal?.unseal();
     this.events.emit('finale');
     bus.emit('toast', { text: 'Chad is beaten! Free Pookie!' });

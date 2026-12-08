@@ -3,6 +3,7 @@ import { GAME } from '@/config/game';
 import { ensureLoop } from '@/core/anim';
 import { PH } from '@/core/placeholders';
 import { Enemy } from '@/entities/Enemy';
+import { sfx } from '@/systems/Sfx';
 import type { GameScene } from '@/scenes/GameScene';
 
 export interface PatrolConfig {
@@ -96,6 +97,7 @@ export class Patroller extends Enemy {
   }
 
   protected override onBlocked(): void {
+    sfx.play('block');
     this.setTintFill(0xe8b04a);
     this.scene.time.delayedCall(60, () => {
       if (this.active) this.clearTint();

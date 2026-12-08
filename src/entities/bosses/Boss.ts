@@ -2,6 +2,7 @@ import { GAME } from '@/config/game';
 import { ensureLoop } from '@/core/anim';
 import { bus } from '@/core/EventBus';
 import { Enemy } from '@/entities/Enemy';
+import { sfx } from '@/systems/Sfx';
 import type { GameScene } from '@/scenes/GameScene';
 
 export interface BossOptions {
@@ -92,6 +93,7 @@ export abstract class Boss extends Enemy {
     scene.sealArena(this.options.arenaLeft);
     bus.emit('boss:changed', { name: this.bossName, hp: this.hp, maxHp: this.maxHp });
     scene.cameras.main.shake(200, 0.004);
+    sfx.play('roar');
   }
 
   /** Show a frame for `ms`, overriding the idle loop. */
