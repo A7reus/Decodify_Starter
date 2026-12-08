@@ -16,10 +16,12 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
   if (bgKey && scene.textures.exists(bgKey)) {
     const factor = 0.3;
     const span = widthPx * factor + GAME.WIDTH;
-    for (let x = 0; x < span; x += GAME.WIDTH) {
+    for (let x = 0, i = 0; x < span; x += GAME.WIDTH, i++) {
       scene.add
         .image(x, 0, bgKey)
         .setOrigin(0)
+        // Mirror every other copy: the painting's edges don't tile, mirrored edges always meet.
+        .setFlipX(i % 2 === 1)
         .setDisplaySize(GAME.WIDTH, GAME.HEIGHT)
         .setScrollFactor(factor, 0)
         .setDepth(DEPTH.background)
