@@ -11,6 +11,11 @@ export const PLAYER_ANIM = {
   jump: 'player-jump',
   fall: 'player-fall',
   hurt: 'player-hurt',
+  flip: 'player-flip',
+  shoot: 'player-shoot',
+  throw: 'player-throw',
+  swing: 'player-swing',
+  down: 'player-down',
 } as const;
 
 /**
