@@ -18,7 +18,8 @@ import type { GrapplePoint } from '@/entities/GrapplePoint';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Pickup } from '@/entities/Pickup';
-import { Collectible, Crate, Gate, Lever, type Touchable } from '@/entities/Props';
+import { Chest, Collectible, Crate, Gate, Lever, type Touchable } from '@/entities/Props';
+import { runLog } from '@/systems/RunLog';
 import { PLAYER_ANIM, type Player } from '@/entities/Player';
 import type { Shot } from '@/entities/Shot';
 import type { Spring } from '@/entities/Spring';
@@ -97,6 +98,8 @@ export class GameScene extends Phaser.Scene {
   private shieldUntil = 0;
   private ghostUntil = 0;
   private startedAt = 0;
+  /** Coins picked up from the map (not from chests or sacks), for the run log. */
+  private coinsPicked = 0;
   /** Modifiers from Mog's artifacts, fixed for the whole stage. */
   private effects: ArtifactEffects = artifactEffects([]);
   /** For jump/landing dust: were we on the ground last frame, and how fast were we falling. */
@@ -128,6 +131,7 @@ export class GameScene extends Phaser.Scene {
     this.ghostUntil = 0;
     this.groundedFor = 0;
     this.startedAt = this.time.now;
+    this.coinsPicked = 0;
     this.effects = artifactEffects(save.artifacts);
     gameState.maxHp = maxHearts(5, this.effects);
     gameState.startLevel(def.id);
@@ -156,6 +160,7 @@ export class GameScene extends Phaser.Scene {
 
     this.level = new LevelManager(this, def);
     this.level.build();
+    runLog.startLevel(def.id, def.name);
     // Boss levels: the exit stays shut until the boss falls.
     if (this.bosses.length > 0) this.level.goal?.seal();
 
@@ -297,7 +302,7 @@ export class GameScene extends Phaser.Scene {
       const s = shot as Shot;
       if (!s.body.enable) return;
       s.pop();
-      this.hurtPlayer(s.x, s.damage);
+      this.hurtPlayer(s.x, s.damage, s.source);
     });
 
     this.physics.add.overlap(this.player, g.coins, (_p, object) => this.handleCoin(object as Coin));
@@ -362,6 +367,7 @@ export class GameScene extends Phaser.Scene {
   /** Score, and now and then a heart for the Nerd. Bosses never drop one. */
   private onEnemyKilled(enemy: Enemy): void {
     gameState.addScore(enemy.points);
+    runLog.recordKill(enemy.label);
     if ((this.bosses as Enemy[]).includes(enemy) || Math.random() >= HEART_DROP_CHANCE) return;
     const x = enemy.x;
     const y = enemy.body.top;
@@ -393,7 +399,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.isPlayerHidden()) return;
-    this.hurtPlayer(enemy.x, enemy.contactDamage);
+    this.hurtPlayer(enemy.x, enemy.contactDamage, enemy.label);
   }
 
   /** Touching a citizen is harmless, but landing on one hurts them. */
@@ -419,10 +425,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Damage from enemies and projectiles. Respects i-frames and the shield potion. */
-  hurtPlayer(fromX: number, amount: number): void {
+  hurtPlayer(fromX: number, amount: number, source = 'a monster'): void {
     if (this.dying || this.finished) return;
     if (this.time.now < this.shieldUntil) return;
     if (!this.player.hurt(fromX, this.time.now)) return;
+    runLog.recordHit(source);
     this.burst(this.player.x, this.player.y, 0xff6b6b, 5);
     this.cameras.main.shake(90, 0.004);
     sfx.play('hurt');
@@ -436,6 +443,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(120, 0.006);
     sfx.play('hurt');
     this.burst(this.player.x, Math.min(this.player.y, this.level.heightPx), 0xff6b6b, 6);
+    runLog.recordHit(this.hazardName(this.player.y > this.level.heightPx));
     if (!gameState.damage(1)) {
       this.killPlayer();
       return;
@@ -444,6 +452,19 @@ export class GameScene extends Phaser.Scene {
     this.player.placeAt(this.lastSafe.x, this.lastSafe.y);
     this.player.grantInvulnerability(900);
     this.cameras.main.flash(120, 255, 80, 80);
+  }
+
+  /** How the run log names this stage's spikes and pits. */
+  private hazardName(fell: boolean): string {
+    const names: Record<string, [spike: string, pit: string]> = {
+      dungeon: ['the dungeon spikes', 'a bottomless pit'],
+      forest: ['the thorn brambles', 'the forest ravine'],
+      port: ['the spikes', 'the sea'],
+      mountain: ['the icicles', 'a crevasse'],
+      capitol: ['the lava', 'a pit'],
+    };
+    const pair = names[this.levelDef.theme ?? ''] ?? ['the spikes', 'a pit'];
+    return fell ? pair[1] : pair[0];
   }
 
   /** Remember where the Nerd last stood firmly, for hazard respawns. */
@@ -467,6 +488,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
+    this.coinsPicked += 1;
     gameState.addCoin(this.effects.coinValue);
     sfx.play('coin');
     this.flashFx(coin.x, coin.y, FX.sparkSmall, 0.9);
@@ -494,6 +516,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (!gameState.usePotion(kind)) return;
+    runLog.recordPotion();
     sfx.play('drink');
     const now = this.time.now;
     if (kind === 'health') {
@@ -541,6 +564,7 @@ export class GameScene extends Phaser.Scene {
   private killPlayer(): void {
     if (this.dying || this.finished) return;
     this.dying = true;
+    runLog.recordKnockout(this.levelDef.id);
     this.player.kill();
     this.cameras.main.shake(140, 0.009);
     sfx.play('death');
@@ -601,6 +625,18 @@ export class GameScene extends Phaser.Scene {
       score: gameState.levelScore,
     });
     save.recordKarma(this.levelDef.id, gameState.citizensKilled);
+    const objects = this.levelDef.objects ?? [];
+    const props = this.groups.props.getChildren();
+    runLog.completeLevel(this.levelDef.id, this.levelDef.name, {
+      coinsGot: this.coinsPicked,
+      coinsTotal: objects.filter((o) => o.type === 'coin').length,
+      secretFound: gameState.secrets > 0,
+      secretKind: objects.find((o) => o.type === 'secret')?.kind as string | undefined,
+      chestsMissed: props.filter((p) => p instanceof Chest && !p.isOpen).length,
+      potionsMissed: this.groups.pickups.countActive(),
+      citizensHarmed: gameState.citizensKilled,
+      timeSec: Math.round((this.time.now - this.startedAt) / 1000),
+    });
     save.addGold(gameState.levelCoins);
 
     const next = nextLevel(this.levelDef.id);
@@ -697,6 +733,7 @@ export class GameScene extends Phaser.Scene {
     fresh.forEach((artifact, i) => {
       const def = artifactDef(artifact.id);
       if (!def) return;
+      if (artifact.cursed) runLog.recordCurse();
       this.time.delayedCall(900 + i * 2200, () => {
         bus.emit('toast', {
           text: artifact.cursed ? `Your ${def.name} was CURSED! ${def.curse}.` : `Your ${def.name} is genuine: ${def.blessing}.`,

@@ -1,3 +1,4 @@
+import { runLog } from '@/systems/RunLog';
 import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { ART, ITEM } from '@/content/art';
@@ -172,6 +173,7 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     save.addArtifact({ id: artifact.id, cursed: Math.random() < artifact.curseChance, revealed: false });
+    runLog.recordPurchase(artifact.name);
     sfx.play('coin');
     this.say(pickQuip(QUIPS.bought));
     const row = this.rows[this.index];
