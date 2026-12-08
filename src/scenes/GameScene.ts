@@ -161,6 +161,12 @@ export class GameScene extends Phaser.Scene {
 
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
+    // Stand on the floor of the start tile. Spawning at the tile centre left
+    // the feet inside the floor below, and the Nerd sank through it.
+    const body = this.player.body;
+    const feetBelowCentre = (body.offset.y + body.height) * this.player.scaleY - this.player.displayOriginY * this.player.scaleY;
+    spawn.y = Math.min(spawn.y, spawn.y + GAME.TILE_SIZE / 2 - feetBelowCentre - 1);
+    this.player.placeAt(spawn.x, spawn.y);
     this.respawnPoint = { ...spawn };
     this.grapple = new Grapple(this, this.player, this.grapplePoints, () => this.hasAbility('grapple'));
     this.player.canAirJump = () => this.hasAbility('doublejump');
