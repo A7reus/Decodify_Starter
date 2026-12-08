@@ -18,12 +18,14 @@ export interface SaveData {
   unlocked: string[];
   /** Personal bests per level id. */
   best: Record<string, BestEntry>;
+  /** Citizens killed on the latest clear of each level (decides the ending). */
+  karma?: Record<string, number>;
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
 
 function defaultSave(): SaveData {
-  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {} };
+  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {}, karma: {} };
 }
 
 function detectStorage(): StorageLike | null {
@@ -69,6 +71,7 @@ export class SaveManager {
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      karma: raw.karma && typeof raw.karma === 'object' ? raw.karma : {},
     };
   }
 
@@ -86,6 +89,7 @@ export class SaveManager {
       version: this.data.version,
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
+      karma: { ...this.data.karma },
     };
   }
 
@@ -109,6 +113,17 @@ export class SaveManager {
       }
     }
     if (changed) this.persist();
+  }
+
+  /** Remember how many citizens fell on this clear (replaces older clears). */
+  recordKarma(levelId: string, citizensKilled: number): void {
+    this.data.karma = { ...this.data.karma, [levelId]: Math.max(0, Math.floor(citizensKilled)) };
+    this.persist();
+  }
+
+  /** Citizens killed across the latest clear of every level. */
+  totalKarma(): number {
+    return Object.values(this.data.karma ?? {}).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
   }
 
   bestFor(levelId: string): BestEntry | undefined {
