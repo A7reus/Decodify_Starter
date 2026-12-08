@@ -177,7 +177,17 @@ export class GameScene extends Phaser.Scene {
     spawn.y = Math.min(spawn.y, spawn.y + GAME.TILE_SIZE / 2 - feetBelowCentre - 1);
     this.player.placeAt(spawn.x, spawn.y);
     this.respawnPoint = { ...spawn };
-    this.grapple = new Grapple(this, this.player, this.grapplePoints, () => this.hasAbility('grapple'));
+    this.grapple = new Grapple(this, this.player, this.grapplePoints, () => this.hasAbility('grapple'), {
+      enemies: () => this.groups.enemies.getChildren() as Enemy[],
+      hitEnemy: (enemy, damage) => this.hookHitsEnemy(enemy, damage),
+      // Tiles, plus gates and crates (they are not part of the tile map).
+      solidAt: (x, y) =>
+        this.level.isSolidAt(x, y) ||
+        this.groups.blockers.getChildren().some((child) => {
+          const body = (child as Phaser.GameObjects.Sprite).body as Phaser.Physics.Arcade.StaticBody | null;
+          return !!body?.enable && x >= body.left && x <= body.right && y >= body.top && y <= body.bottom;
+        }),
+    });
     this.player.canAirJump = () => this.hasAbility('doublejump');
     // Double jump: a puff of feather-light wind under his feet.
     this.player.on('airjump', () => this.flashFx(this.player.x, this.player.body.bottom - 4, FX.wind, 0.9));
@@ -355,6 +365,19 @@ export class GameScene extends Phaser.Scene {
     sfx.play('shoot');
   }
 
+  /** The grapple hook bit an enemy. */
+  private hookHitsEnemy(enemy: Enemy, damage: number): void {
+    if (!enemy.alive) return;
+    const killed = enemy.hit(damage, this.player.x);
+    this.burst(enemy.x, enemy.y, killed ? 0x9a6cff : 0xffe9a8, killed ? 10 : 6);
+    this.flashFx(enemy.body.center.x, enemy.body.center.y, FX.sparkBig, 1.2);
+    this.popNumber(enemy.x, enemy.body.top - 6, String(damage), killed ? '#ffd166' : '#ffffff');
+    this.cameras.main.shake(60, 0.003);
+    if (killed) this.flashFx(enemy.x, enemy.y, FX.poof, 1.6);
+    sfx.play(killed ? 'kill' : 'hit');
+    if (killed) this.onEnemyKilled(enemy);
+  }
+
   private boltHitsEnemy(bolt: Bolt, enemy: Enemy): void {
     if (bolt.spent || !enemy.alive) return;
     bolt.consume();
@@ -434,6 +457,11 @@ export class GameScene extends Phaser.Scene {
     if (this.time.now < this.shieldUntil) return;
     if (!this.player.hurt(fromX, this.time.now)) return;
     runLog.recordHit(source);
+    // A hit knocks the Nerd off the rope.
+    if (this.grapple?.active) {
+      this.grapple.release();
+      this.player.body.setVelocity(this.player.x < fromX ? -180 : 180, -200);
+    }
     this.burst(this.player.x, this.player.y, 0xff6b6b, 5);
     this.cameras.main.shake(90, 0.004);
     sfx.play('hurt');
@@ -452,7 +480,7 @@ export class GameScene extends Phaser.Scene {
       this.killPlayer();
       return;
     }
-    this.grapple?.release(false);
+    this.grapple?.release();
     this.player.placeAt(this.lastSafe.x, this.lastSafe.y);
     this.player.grantInvulnerability(900);
     this.cameras.main.flash(120, 255, 80, 80);
@@ -746,7 +774,7 @@ export class GameScene extends Phaser.Scene {
     this.showRelic(ability === 'doublejump' ? ITEM.relicFeather : ITEM.relicHook);
     this.level.goal?.unseal();
     const names: Record<string, string> = {
-      grapple: 'GRAPPLE HOOK learned! Press K near a glowing ring to swing.',
+      grapple: 'GRAPPLE HOOK learned! K throws it: zip to glowing rings, or bite enemies. Space jumps off a ring.',
       doublejump: 'DOUBLE JUMP learned! Jump again in mid-air.',
     };
     bus.emit('toast', { text: names[ability] ?? 'The way is open.' });
