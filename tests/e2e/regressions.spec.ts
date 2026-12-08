@@ -67,7 +67,7 @@ test('level select keyboard works after revisiting and pressing U', async ({ pag
   await page.waitForFunction(
     () => {
       const game = (window as { __DECODIFY__?: AnyGame }).__DECODIFY__;
-      return game.scene.isActive('Game') && game.scene.getScene('Game').levelDef?.id === '1-2';
+      return game.scene.isActive('Game') && game.scene.getScene('Game').levelDef?.id === '3';
     },
     null,
     { timeout: 5000 },
@@ -82,6 +82,8 @@ test('R during the death animation does not restart the level', async ({ page })
   await page.evaluate(() => {
     const game = (window as { __DECODIFY__?: AnyGame }).__DECODIFY__;
     const scene = game.scene.getScene('Game');
+    // Last heart: the fall is fatal instead of a teleport back.
+    (window as { __DECODIFY_STATE__?: AnyGame }).__DECODIFY_STATE__.hp = 1;
     scene.player.y = scene.level.heightPx + 500;
   });
   await page.waitForTimeout(100);
@@ -94,12 +96,18 @@ test('R during the death animation does not restart the level', async ({ page })
   );
   expect(dying).toBe(true);
 
-  // The death transition then restarts on its own with one life lost.
-  await page.waitForTimeout(1200);
-  const lives = await page.evaluate(
-    () => (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.getScene('Hud').livesText.text as string,
-  );
-  expect(lives).toBe('♥♥♡');
+  // The Nerd then respawns on his own, healed, with one fall counted.
+  await expect
+    .poll(() => page.evaluate(() => (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.getScene('Game').dying as boolean), {
+      timeout: 8000,
+    })
+    .toBe(false);
+  const state = await page.evaluate(() => {
+    const s = (window as { __DECODIFY_STATE__?: AnyGame }).__DECODIFY_STATE__;
+    return { hp: s.hp as number, maxHp: s.maxHp as number, deaths: s.deaths as number };
+  });
+  expect(state.deaths).toBe(1);
+  expect(state.hp).toBe(state.maxHp);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
@@ -140,6 +148,7 @@ test('pause is ignored while dying and the pause overlay draws above the HUD', a
   await page.evaluate(() => {
     const game = (window as { __DECODIFY__?: AnyGame }).__DECODIFY__;
     const scene = game.scene.getScene('Game');
+    (window as { __DECODIFY_STATE__?: AnyGame }).__DECODIFY_STATE__.hp = 1;
     scene.player.y = scene.level.heightPx + 500;
   });
   await page.waitForTimeout(100);

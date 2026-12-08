@@ -51,7 +51,7 @@ async function bootToLevel(page: Page): Promise<void> {
   expect(scenes).toContain('Hud');
 }
 
-test('boots, starts 1-1, and survives movement input', async ({ page }) => {
+test('boots, starts stage 1, and survives movement input', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToLevel(page);
 
@@ -64,7 +64,7 @@ test('boots, starts 1-1, and survives movement input', async ({ page }) => {
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page }) => {
+test('completing stage 1 unlocks stage 3 and Enter starts the next level', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToLevel(page);
 
@@ -88,22 +88,22 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
     const scene = game.scene.getScene('Result');
     const save = JSON.parse(localStorage.getItem('decodify.save.v1') ?? 'null');
     return {
-      outcome: scene?.result?.outcome ?? null,
+      levelId: scene?.result?.levelId ?? null,
       unlocked: save?.unlocked ?? [],
       best: save?.best ?? {},
     };
   });
 
-  expect(result.outcome).toBe('complete');
-  expect(result.unlocked).toContain('1-2');
-  expect(result.best['1-1']).toBeTruthy();
+  expect(result.levelId).toBe('1');
+  expect(result.unlocked).toContain('3');
+  expect(result.best['1']).toBeTruthy();
 
   await page.keyboard.press('Enter');
   await page.waitForFunction(
     () => {
       const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
       const scene = game.scene.getScene('Game');
-      return game.scene.isActive('Game') && scene?.levelDef?.id === '1-2';
+      return game.scene.isActive('Game') && scene?.levelDef?.id === '3';
     },
     null,
     { timeout: 8000 },
