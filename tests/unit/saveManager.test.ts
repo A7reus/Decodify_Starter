@@ -94,4 +94,21 @@ describe('SaveManager karma', () => {
     storage.setItem('decodify.save.v1', JSON.stringify({ version: 1, unlocked: ['1'], best: {} }));
     expect(new SaveManager(storage).totalKarma()).toBe(0);
   });
+
+  it('remembers learned abilities across reloads, once each', () => {
+    const storage = memoryStorage();
+    const first = new SaveManager(storage);
+    expect(first.hasAbility('grapple')).toBe(false);
+    first.unlockAbility('grapple');
+    first.unlockAbility('grapple');
+    const second = new SaveManager(storage);
+    expect(second.hasAbility('grapple')).toBe(true);
+    expect(second.snapshot.abilities).toEqual(['grapple']);
+  });
+
+  it('drops junk in a saved abilities list', () => {
+    const storage = memoryStorage();
+    storage.setItem('decodify.save.v1', JSON.stringify({ version: 1, unlocked: ['1'], best: {}, abilities: ['grapple', 7, null] }));
+    expect(new SaveManager(storage).snapshot.abilities).toEqual(['grapple']);
+  });
 });
