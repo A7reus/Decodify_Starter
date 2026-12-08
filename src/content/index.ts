@@ -4,17 +4,18 @@ import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
-import { ART } from '@/content/art';
+import { ART, OBJECT } from '@/content/art';
 import { Checkpoint } from '@/entities/Checkpoint';
 import { Citizen, type CitizenVariant } from '@/entities/Citizen';
 import { Flyer } from '@/entities/enemies/Flyer';
 import { DECKHAND, HELLGUARD, IMP_JAILER, Patroller } from '@/entities/enemies/Patroller';
 import { Pickup } from '@/entities/Pickup';
+import { Chest, Collectible, Crate, Gate, Lever, PressurePlate, createDecor } from '@/entities/Props';
 import { GrapplePoint } from '@/entities/GrapplePoint';
 import { Cage } from '@/entities/Cage';
 import { Bilgefang } from '@/entities/bosses/Bilgefang';
 import { Chad } from '@/entities/bosses/Chad';
-import { POTION_KINDS } from '@/systems/GameState';
+import { POTION_KINDS, type PotionKind } from '@/systems/GameState';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -110,3 +111,37 @@ for (const [type, cast] of Object.entries(CAST)) {
     }),
   );
 }
+
+/* ---------------------------------------------------------------- props */
+
+const optString = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
+const potionKind = (value: unknown): PotionKind | undefined => POTION_KINDS.find((k) => k === value);
+
+/** Breakable crate. `drop`: "coins", "key" or a potion kind. */
+registerEntity('crate', (scene, spec) => new Crate(scene, spec.x, spec.y, optString(spec.drop)));
+/** Treasure chest. `coins` (default 8), optional `potion`. */
+registerEntity('chest', (scene, spec) => new Chest(scene, spec.x, spec.y, Number(spec.coins ?? 8), potionKind(spec.potion)));
+/** Iron gate. `id` links it to levers/plates; `locked: true` needs a key instead. */
+registerEntity('gate', (scene, spec) => new Gate(scene, spec.x, spec.y, String(spec.id ?? ''), spec.locked === true));
+registerEntity('lever', (scene, spec) => new Lever(scene, spec.x, spec.y, String(spec.target ?? '')));
+registerEntity('plate', (scene, spec) => new PressurePlate(scene, spec.x, spec.y, String(spec.target ?? '')));
+registerEntity('key', (scene, spec) => new Collectible(scene, spec.x, spec.y, 'key'));
+registerEntity('sack', (scene, spec) => new Collectible(scene, spec.x, spec.y, 'sack'));
+/** Secret collectible: `kind` crystal | scroll | scrunchie; a scroll can carry `text`. */
+registerEntity('secret', (scene, spec) => {
+  const kind = (['crystal', 'scroll', 'scrunchie'] as const).find((k) => k === spec.kind) ?? 'crystal';
+  return new Collectible(scene, spec.x, spec.y, kind, optString(spec.text));
+});
+/** Decoration: `kind` banner | celldoor | shopsign. */
+registerEntity('decor', (scene, spec) => createDecor(scene, spec.x, spec.y, String(spec.kind ?? 'banner')));
+/** Tutorial signpost with lines, like an NPC with no name. */
+registerEntity('sign', (scene, spec) =>
+  scene.textures.exists(ART.objects)
+    ? new Npc(scene, spec.x, spec.y, {
+        name: '',
+        lines: Array.isArray(spec.lines) ? spec.lines.map(String) : [],
+        texture: ART.objects,
+        idleFrames: [OBJECT.sign],
+      })
+    : new Npc(scene, spec.x, spec.y, { name: 'Sign', lines: Array.isArray(spec.lines) ? spec.lines.map(String) : [] }),
+);
