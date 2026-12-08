@@ -74,7 +74,7 @@ export class Chad extends Boss {
         this.hold(P1.slam, 700);
         scene.cameras.main.shake(200, 0.007);
         for (const dir of [-1, 1]) {
-          new Shot(scene, this.x + dir * 50, this.body.bottom - 12, dir * 280, 0, { lifeMs: 2000 }).setScale(1.6);
+          new Shot(scene, this.x + dir * 50, this.body.bottom - 12, dir * 280, 0, { lifeMs: 2000, source: "Chad's fire wave" }).setScale(1.6);
         }
       });
       this.busyUntil = time + 1900;
@@ -85,7 +85,7 @@ export class Chad extends Boss {
         const player = scene.player;
         const angle = Math.atan2(player.y - this.y, player.x - this.x);
         for (const spread of [-0.22, 0, 0.22]) {
-          new Shot(scene, this.x + this.facing * 50, this.y - 10, Math.cos(angle + spread) * 230, Math.sin(angle + spread) * 230);
+          new Shot(scene, this.x + this.facing * 50, this.y - 10, Math.cos(angle + spread) * 230, Math.sin(angle + spread) * 230, { source: "Chad's fireballs" });
         }
       });
       this.busyUntil = time + 1700;
@@ -170,7 +170,7 @@ export class Chad extends Boss {
         if (!this.alive) return;
         for (let i = 0; i < 7; i++) {
           const x = Phaser.Math.Between(this.arenaLeftPx + 40, this.arenaRightPx - 40);
-          scene.time.delayedCall(i * 160, () => new Shot(scene, x, this.floorY - 420, 0, 230, { lifeMs: 3000 }));
+          scene.time.delayedCall(i * 160, () => new Shot(scene, x, this.floorY - 420, 0, 230, { lifeMs: 3000, source: "Chad's fire rain" }));
         }
       });
       this.busyUntil = time + 2600;
@@ -183,6 +183,7 @@ export class Chad extends Boss {
         const orb = new Shot(scene, this.x, this.y, Math.cos(angle) * 140, Math.sin(angle) * 140, {
           damage: 2,
           lifeMs: 5000,
+          source: "Chad's giant orb",
           ...(drawn ? { texture: ART.fx, frame: FX.orb } : {}),
         });
         if (drawn) orb.setScale(1.7);

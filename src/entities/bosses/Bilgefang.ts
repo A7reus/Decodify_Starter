@@ -18,7 +18,7 @@ class Anchor extends Shot {
   private readonly rope: Phaser.GameObjects.Graphics;
 
   constructor(scene: GameScene, owner: Boss, x: number, y: number, dir: number) {
-    super(scene, x, y, dir * 430, 0, { texture: PH.anchor, lifeMs: 5000 });
+    super(scene, x, y, dir * 430, 0, { texture: PH.anchor, lifeMs: 5000, source: "Bilgefang's anchor" });
     this.owner = owner;
     this.startX = x;
     this.body.setCircle(13, 7, 7);
@@ -116,7 +116,7 @@ export class Bilgefang extends Boss {
     scene.cameras.main.shake(220, 0.008);
     const y = this.body.bottom - 10;
     for (const dir of [-1, 1]) {
-      const wave = new Shot(scene, this.x + dir * 40, y, dir * 250, 0, { texture: PH.spark, lifeMs: 1800 });
+      const wave = new Shot(scene, this.x + dir * 40, y, dir * 250, 0, { texture: PH.spark, lifeMs: 1800, source: "Bilgefang's belly-flop shockwave" });
       wave.setScale(3, 2).setTint(0x7ff5e0);
     }
     // Dazed after a belly-flop: the opening to punish him.

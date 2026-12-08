@@ -33,6 +33,7 @@ export class Flyer extends Enemy {
     super(scene, x, y, texture, 0);
     this.drawn = drawn;
     this.mode = mode;
+    this.label = { swoop: 'a bat', dive: 'a seagull', caster: 'an ember imp', frost: 'a frost wisp' }[mode];
     this.fallOnDeath = true;
     this.homeX = x;
     this.homeY = y;
@@ -92,10 +93,10 @@ export class Flyer extends Enemy {
           const len = Math.max(1, Math.hypot(dx, dy));
           if (frost) {
             const look = scene.textures.exists(ART.fx) ? { texture: ART.fx, frame: FX.ice } : {};
-            const shard = new Shot(scene, this.x, this.y, (dx / len) * 150, (dy / len) * 150, { ...look });
+            const shard = new Shot(scene, this.x, this.y, (dx / len) * 150, (dy / len) * 150, { ...look, source: "a frost wisp's ice shard" });
             shard.setRotation(Math.atan2(dy, dx) - (shard.flipX ? Math.PI : 0));
           } else {
-            new Shot(scene, this.x, this.y, (dx / len) * 190, (dy / len) * 190);
+            new Shot(scene, this.x, this.y, (dx / len) * 190, (dy / len) * 190, { source: "an ember imp's fireball" });
           }
         });
       }

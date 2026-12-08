@@ -16,6 +16,8 @@ export interface PatrolConfig {
   chase?: { range: number; speed: number };
   /** Bolts from the side it faces bounce off. */
   shieldFront?: boolean;
+  /** What the player calls it, e.g. "an imp jailer". */
+  label: string;
   /** Covered in thorns: stomping it hurts you instead. */
   spiky?: boolean;
   /** Drawn sheet (enemy layout) and its body; used when the art is loaded. */
@@ -46,6 +48,7 @@ export class Patroller extends Enemy {
     this.config = config;
     this.drawn = !!art;
     this.hp = config.hp;
+    this.label = config.label;
     this.speed = config.speed;
     this.points = config.points;
     this.body.setSize(body.width, body.height);
@@ -111,6 +114,7 @@ export class Patroller extends Enemy {
 const BODY_40 = { width: 24, height: 26, offsetX: 8, offsetY: 13 };
 
 export const IMP_JAILER: PatrolConfig = {
+  label: 'an imp jailer',
   texture: PH.imp,
   hp: 2,
   speed: 55,
@@ -120,6 +124,7 @@ export const IMP_JAILER: PatrolConfig = {
 };
 
 export const DECKHAND: PatrolConfig = {
+  label: 'a demon deckhand',
   texture: PH.deckhand,
   hp: 3,
   speed: 60,
@@ -130,6 +135,7 @@ export const DECKHAND: PatrolConfig = {
 };
 
 export const THORNLING: PatrolConfig = {
+  label: 'a thornling',
   texture: PH.imp,
   hp: 3,
   speed: 50,
@@ -142,6 +148,7 @@ export const THORNLING: PatrolConfig = {
 };
 
 export const HELLGUARD: PatrolConfig = {
+  label: 'a hellguard',
   texture: PH.hellguard,
   hp: 4,
   speed: 45,
