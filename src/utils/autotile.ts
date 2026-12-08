@@ -58,5 +58,5 @@ export function solidFrame(n: Neighbours, x = 0, y = 0): number {
 
   if (!n.left && n.right) return TILE_FRAME.left;
   if (!n.right && n.left) return TILE_FRAME.right;
-  return tileNoise(x, y) < 0.08 ? TILE_FRAME.fillDecor : TILE_FRAME.fill;
+  return tileNoise(x, y) < 0.03 ? TILE_FRAME.fillDecor : TILE_FRAME.fill;
 }

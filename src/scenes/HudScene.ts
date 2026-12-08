@@ -90,7 +90,7 @@ export class HudScene extends Phaser.Scene {
       .on('pointerdown', () => this.pauseGame());
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 70, '', {
+      .text(GAME.WIDTH / 2, 96, '', {
         fontFamily: GAME.FONT,
         fontSize: '17px',
         color: '#ffffff',
@@ -221,7 +221,6 @@ export class HudScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(DEPTH.hud);
       this.boss = { bar, name: label, width };
-      this.toast.setY(GAME.HEIGHT - 110);
     }
     this.boss.name.setText(name);
     this.tweens.add({ targets: this.boss.bar, scaleX: Math.max(0, hp / maxHp), duration: 160 });
