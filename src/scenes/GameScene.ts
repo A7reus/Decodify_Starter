@@ -181,7 +181,8 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      // Not while dying: the death/game-over transition owns what happens next.
+      if (!this.finished && !this.dying) this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -244,6 +245,8 @@ export class GameScene extends Phaser.Scene {
 
   private gameOver(): void {
     if (this.finished) return;
+    // Freeze input and block restart/pause until the result screen takes over.
+    this.dying = true;
     this.time.delayedCall(120, () => this.finishRun('gameover'));
   }
 
