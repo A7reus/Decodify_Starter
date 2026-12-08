@@ -14,6 +14,7 @@ import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
 import { EndingScene } from '@/scenes/EndingScene';
 import { StoryScene } from '@/scenes/StoryScene';
+import { ShopScene } from '@/scenes/ShopScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -54,6 +55,7 @@ const config: Phaser.Types.Core.GameConfig = {
     ResultScene,
     EndingScene,
     StoryScene,
+    ShopScene,
   ],
 };
 

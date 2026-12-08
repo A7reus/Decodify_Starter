@@ -114,11 +114,18 @@ export class ResultScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 20,
-        next ? 'ENTER  next      R  replay      ESC  stage select' : 'ENTER / ESC  stage select      R  replay',
+        next ? 'ENTER  next      R  replay      S  shop      ESC  stage select' : 'ENTER / ESC  stage select      R  replay      S  shop',
         { fontFamily: GAME.MONO, fontSize: '13px', color: '#c9b8d8' },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
+
+    // Mog's shop: spend the gold this run has earned.
+    new Button(this, GAME.WIDTH - 130, 448, `Mog's Shop (${save.wallet}g)`, {
+      width: 210,
+      onClick: () => this.scene.start(SCENES.SHOP, { result: this.result }),
+    });
+    this.input.keyboard?.on('keydown-S', () => this.scene.start(SCENES.SHOP, { result: this.result }));
 
     // ENTER always triggers the highlighted (primary) button.
     this.input.keyboard?.on('keydown-ENTER', () => {

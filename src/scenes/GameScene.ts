@@ -6,6 +6,7 @@ import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { ART, FX, ITEM } from '@/content/art';
+import { artifactDef, artifactEffects, maxHearts, type ArtifactEffects } from '@/content/artifacts';
 import { createPlayer } from '@/content/player';
 import { Bolt } from '@/entities/Bolt';
 import type { Boss } from '@/entities/bosses/Boss';
@@ -94,6 +95,8 @@ export class GameScene extends Phaser.Scene {
   private shieldUntil = 0;
   private ghostUntil = 0;
   private startedAt = 0;
+  /** Modifiers from Mog's artifacts, fixed for the whole stage. */
+  private effects: ArtifactEffects = artifactEffects([]);
   /** For jump/landing dust: were we on the ground last frame, and how fast were we falling. */
   private wasGrounded = true;
   private lastFallSpeed = 0;
@@ -123,6 +126,8 @@ export class GameScene extends Phaser.Scene {
     this.ghostUntil = 0;
     this.groundedFor = 0;
     this.startedAt = this.time.now;
+    this.effects = artifactEffects(save.artifacts);
+    gameState.maxHp = maxHearts(5, this.effects);
     gameState.startLevel(def.id);
     input.clearTransient();
 
@@ -171,6 +176,9 @@ export class GameScene extends Phaser.Scene {
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id });
+    this.player.speedMult = this.effects.speedMult;
+    this.player.invulnMult = this.effects.invulnMult;
+    this.revealArtifacts();
     this.scene.bringToTop(SCENES.HUD);
 
     bus.emit('level:started', {
@@ -320,7 +328,7 @@ export class GameScene extends Phaser.Scene {
 
   private shoot(time: number): void {
     if (time < this.nextShotAt) return;
-    this.nextShotAt = time + SHOOT_COOLDOWN_MS;
+    this.nextShotAt = time + SHOOT_COOLDOWN_MS * this.effects.reloadMult;
     const dir = this.player.direction;
     new Bolt(this, this.player.x + dir * 22, this.player.y + 6, dir);
     this.player.playAction(PLAYER_ANIM.shoot, 180);
@@ -330,10 +338,11 @@ export class GameScene extends Phaser.Scene {
   private boltHitsEnemy(bolt: Bolt, enemy: Enemy): void {
     if (bolt.spent || !enemy.alive) return;
     bolt.consume();
-    const killed = enemy.hit(1, bolt.x - bolt.dir * 20);
+    const damage = this.effects.boltDamage;
+    const killed = enemy.hit(damage, bolt.x - bolt.dir * 20);
     this.burst(enemy.x, enemy.y, killed ? 0x9a6cff : 0xffffff, killed ? 10 : 4);
     this.flashFx(bolt.x, bolt.y, FX.sparkSmall, 1);
-    this.popNumber(enemy.x, enemy.body.top - 6, '1', killed ? '#ffd166' : '#ffffff');
+    this.popNumber(enemy.x, enemy.body.top - 6, String(damage), killed ? '#ffd166' : '#ffffff');
     if (killed) this.flashFx(enemy.x, enemy.y, FX.poof, 1.6);
     sfx.play(killed ? 'kill' : 'hit');
     if (killed) gameState.addScore(enemy.points);
@@ -438,7 +447,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
-    gameState.addCoin();
+    gameState.addCoin(this.effects.coinValue);
     sfx.play('coin');
     this.flashFx(coin.x, coin.y, FX.sparkSmall, 0.9);
     this.burst(coin.x, coin.y, 0xffd166, 6);
@@ -472,8 +481,9 @@ export class GameScene extends Phaser.Scene {
       this.burst(this.player.x, this.player.y, 0x7fff9a, 10);
       this.flashFx(this.player.x, this.player.y - 10, FX.heal, 1.8);
     } else if (kind === 'shield') {
-      this.shieldUntil = now + POTION_MS.shield;
-      bus.emit('effect:changed', { effect: 'shield', durationMs: POTION_MS.shield });
+      const shieldMs = POTION_MS.shield * this.effects.shieldMult;
+      this.shieldUntil = now + shieldMs;
+      bus.emit('effect:changed', { effect: 'shield', durationMs: shieldMs });
     } else {
       this.ghostUntil = now + POTION_MS.ghost;
       bus.emit('effect:changed', { effect: 'ghost', durationMs: POTION_MS.ghost });
@@ -571,6 +581,7 @@ export class GameScene extends Phaser.Scene {
       score: gameState.levelScore,
     });
     save.recordKarma(this.levelDef.id, gameState.citizensKilled);
+    save.addGold(gameState.levelCoins);
 
     const next = nextLevel(this.levelDef.id);
     if (next) save.unlock(next.id);
@@ -658,6 +669,22 @@ export class GameScene extends Phaser.Scene {
       }
     }
     if (opened) bus.emit('toast', { text: 'Somewhere, a gate creaks open.' });
+  }
+
+  /** Artifacts bought since the last stage show their true nature now. */
+  private revealArtifacts(): void {
+    const fresh = save.revealArtifacts();
+    fresh.forEach((artifact, i) => {
+      const def = artifactDef(artifact.id);
+      if (!def) return;
+      this.time.delayedCall(900 + i * 2200, () => {
+        bus.emit('toast', {
+          text: artifact.cursed ? `Your ${def.name} was CURSED! ${def.curse}.` : `Your ${def.name} is genuine: ${def.blessing}.`,
+        });
+        sfx.play(artifact.cursed ? 'roar' : 'potion');
+        this.flashFx(this.player.x, this.player.y - 30, artifact.cursed ? FX.poof : FX.burst, 2);
+      });
+    });
   }
 
   /** Little damage number that floats up from a hit. */
