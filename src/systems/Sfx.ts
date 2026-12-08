@@ -1,5 +1,7 @@
 /**
- * Sound effects synthesised with WebAudio: no audio files, nothing to load.
+ * Sound effects: recorded samples (public/assets/audio/sfx, made by
+ * tools/process_audio.py) where we have them, a WebAudio synth for the rest
+ * and as the fallback while samples load or if they fail to.
  *
  * Every call is safe: with no AudioContext (tests, old browsers) or while
  * muted, `play()` does nothing. Browsers only allow audio after a user
@@ -25,7 +27,39 @@ export type SfxName =
   | 'roar'
   | 'boom'
   | 'clear'
-  | 'death';
+  | 'death'
+  | 'land'
+  | 'unhook'
+  | 'spend'
+  | 'relic'
+  | 'scream';
+
+/** Recorded samples per sound; several files means a random pick each time. */
+const SAMPLES: Partial<Record<SfxName, string[]>> = {
+  jump: ['jump'],
+  land: ['land'],
+  shoot: ['shoot'],
+  kill: ['kill'],
+  coin: ['coin'],
+  spend: ['spend'],
+  hurt: ['hurt'],
+  drink: ['drink-1', 'drink-2'],
+  checkpoint: ['checkpoint'],
+  hook: ['hook'],
+  unhook: ['unhook'],
+  relic: ['relic'],
+  death: ['death'],
+  scream: ['scream'],
+};
+
+/** Small random pitch change so repeated sounds don't feel copy-pasted. */
+const VARY: Partial<Record<SfxName, number>> = { jump: 0.06, land: 0.08, shoot: 0.05, kill: 0.08, coin: 0.04, hurt: 0.05 };
+
+/** Per-sample volume, relative to the synth's master gain. */
+const SAMPLE_GAIN = 0.9;
+const SFX_BASE = 'assets/audio/sfx/';
+
+type MuteListener = (muted: boolean) => void;
 
 const MUTE_KEY = 'decodify.mute';
 
@@ -81,6 +115,22 @@ const RECIPES: Record<SfxName, { tones?: Tone[]; noise?: { ms: number; gain: num
       { wave: 'square', from: 1047, ms: 320, gain: 0.08, delay: 330 },
     ],
   },
+  land: { noise: { ms: 70, gain: 0.08, lowpass: 600 } },
+  unhook: { tones: [{ wave: 'square', from: 700, to: 1200, ms: 50, gain: 0.06 }] },
+  spend: {
+    tones: [
+      { wave: 'square', from: 1319, ms: 60, gain: 0.07 },
+      { wave: 'square', from: 988, ms: 120, gain: 0.07, delay: 60 },
+    ],
+  },
+  relic: {
+    tones: [
+      { wave: 'triangle', from: 784, ms: 120, gain: 0.1 },
+      { wave: 'triangle', from: 1047, ms: 120, gain: 0.1, delay: 120 },
+      { wave: 'triangle', from: 1568, ms: 300, gain: 0.1, delay: 240 },
+    ],
+  },
+  scream: { tones: [{ wave: 'sawtooth', from: 900, to: 500, ms: 500, gain: 0.08 }] },
   death: {
     tones: [
       { wave: 'square', from: 392, ms: 150, gain: 0.09 },
@@ -95,6 +145,9 @@ class Sfx {
   private master?: GainNode;
   private noiseBuffer?: AudioBuffer;
   private lastPlayed = new Map<SfxName, number>();
+  private samples = new Map<string, AudioBuffer>();
+  private samplesRequested = false;
+  private muteListeners = new Set<MuteListener>();
   muted = false;
 
   constructor() {
@@ -122,10 +175,31 @@ class Sfx {
       this.noiseBuffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
       const data = this.noiseBuffer.getChannelData(0);
       for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+      this.loadSamples(this.ctx);
     } catch {
       this.ctx = undefined;
     }
     return this.ctx;
+  }
+
+  /** Fetch and decode every sample in the background. Failures just leave the synth in charge. */
+  private loadSamples(ctx: AudioContext): void {
+    if (this.samplesRequested || typeof fetch === 'undefined') return;
+    this.samplesRequested = true;
+    const files = new Set(Object.values(SAMPLES).flat());
+    for (const file of files) {
+      fetch(`${SFX_BASE}${file}.mp3`)
+        .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status)))))
+        .then((bytes) => ctx.decodeAudioData(bytes))
+        .then((buffer) => void this.samples.set(file, buffer))
+        .catch(() => undefined);
+    }
+  }
+
+  /** Be told when sound is muted or unmuted (the music player follows it). */
+  onMuteChange(listener: MuteListener): () => void {
+    this.muteListeners.add(listener);
+    return () => this.muteListeners.delete(listener);
   }
 
   toggleMute(): boolean {
@@ -135,6 +209,7 @@ class Sfx {
     } catch {
       // Storage unavailable: mute just won't persist.
     }
+    for (const listener of this.muteListeners) listener(this.muted);
     return this.muted;
   }
 
@@ -147,9 +222,27 @@ class Sfx {
     if (now - (this.lastPlayed.get(name) ?? -1) < 0.03) return;
     this.lastPlayed.set(name, now);
 
+    const files = SAMPLES[name];
+    const file = files?.[Math.floor(Math.random() * files.length)];
+    const buffer = file ? this.samples.get(file) : undefined;
+    if (buffer) {
+      this.sample(ctx, buffer, VARY[name] ?? 0);
+      return;
+    }
+
     const recipe = RECIPES[name];
     for (const tone of recipe.tones ?? []) this.tone(ctx, tone);
     if (recipe.noise) this.noise(ctx, recipe.noise);
+  }
+
+  private sample(ctx: AudioContext, buffer: AudioBuffer, vary: number): void {
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = 1 + (Math.random() * 2 - 1) * vary;
+    const gain = ctx.createGain();
+    gain.gain.value = SAMPLE_GAIN;
+    source.connect(gain).connect(this.master as GainNode);
+    source.start();
   }
 
   private tone(ctx: AudioContext, tone: Tone): void {
