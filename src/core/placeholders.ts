@@ -191,16 +191,24 @@ export function createPlaceholderTextures(scene: Phaser.Scene): void {
     px(ctx, OUTLINE, 6, 0, 8, 3);
   });
 
-  strip(scene, PH.ring, 24, 24, 2, (ctx, f) => {
-    const c = f === 0 ? '#7ff5e0' : '#3d6b66';
-    blob(ctx, 12, 12, 9, 9, c);
-    // punch the hole, then outline it
-    ctx.clearRect(8, 8, 9, 9);
-    px(ctx, OUTLINE, 8, 7, 9, 1);
-    px(ctx, OUTLINE, 8, 17, 9, 1);
-    px(ctx, OUTLINE, 7, 8, 1, 9);
-    px(ctx, OUTLINE, 17, 8, 1, 9);
-    px(ctx, '#ffffff', 6, 6, 2, 2);
+  // Grapple ring: a brass ring with a pulsing glow, easy to spot on dark walls.
+  strip(scene, PH.ring, 32, 32, 2, (ctx, f) => {
+    const glow = f === 0 ? 'rgba(127,245,224,0.35)' : 'rgba(127,245,224,0.18)';
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(16, 16, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = OUTLINE;
+    ctx.beginPath();
+    ctx.arc(16, 16, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = f === 0 ? '#ffe08a' : '#e8b04a';
+    ctx.beginPath();
+    ctx.arc(16, 16, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    px(ctx, '#ffffff', 10, 9, 2, 2);
   });
 
   strip(scene, PH.fireball, 16, 16, 2, (ctx, f) => {

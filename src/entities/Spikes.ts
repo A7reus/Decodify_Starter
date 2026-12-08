@@ -16,8 +16,17 @@ export class Spikes extends Phaser.Physics.Arcade.Image {
     this.setDepth(DEPTH.hazards);
 
     // Only the sharp lower half hurts; standing next to spikes is safe.
-    this.body.setSize(28, 15);
-    this.body.setOffset(2, 15);
+    if (look) {
+      // Tileset spikes are short: draw them taller from the base so they read.
+      this.setOrigin(0.5, 1).setScale(1, 1.4);
+      this.y = y + 16;
+      this.body.updateFromGameObject();
+      this.body.setSize(28, 15);
+      this.body.setOffset(2, 30);
+    } else {
+      this.body.setSize(28, 15);
+      this.body.setOffset(2, 15);
+    }
     scene.groups.hazards.add(this);
   }
 }

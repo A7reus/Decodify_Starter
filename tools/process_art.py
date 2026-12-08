@@ -58,7 +58,30 @@ SHEETS: list[Sheet] = [
     Sheet('boss_chad.png', 'boss-chad.png', 3, 3, (160, 160), ref_height=120),
     Sheet('boss_chad_phase2.png', 'boss-chad2.png', 3, 3, (192, 192), ref_height=130),
     Sheet('boss_skarra.png', 'boss-skarra.png', 3, 3, (160, 160), ref_height=100),
+    # Enemies: 2x2 = walk A, walk B, attack, defeated.
+    Sheet('enemy_imp_jailer.png', 'enemy-imp.png', 2, 2, (64, 64), ref_height=38),
+    Sheet('enemy_dungeon_bat.png', 'enemy-bat.png', 2, 2, (64, 64), ref_height=26),
+    Sheet('enemy_deckhand.png', 'enemy-deckhand.png', 2, 2, (64, 64), ref_height=46),
+    Sheet('enemy_gullwing.png', 'enemy-gull.png', 2, 2, (64, 64), ref_height=30),
+    Sheet('enemy_thornling.png', 'enemy-thornling.png', 2, 2, (64, 64), ref_height=40),
+    Sheet('enemy_spore_shooter.png', 'enemy-spore.png', 2, 2, (64, 64), ref_height=42),
 ]
+
+# Backgrounds: far layers are opaque paintings, near layers are transparent
+# silhouettes along the bottom. Both are scaled to the 960x540 view.
+BG_SIZE = (960, 540)
+BACKGROUNDS = {
+    'bg_dungeon_far.png': 'bg-dungeon.png',
+    'bg_forest_far.png': 'bg-forest.png',
+    'bg_port_far.png': 'bg-port.png',
+    'bg_mountain_far.png': 'bg-mountain.png',
+    'bg_capitol_far.png': 'bg-capitol.png',
+    'bg_1_near.png': 'bg-dungeon-near.png',
+    'bg_2_near.png': 'bg-forest-near.png',
+    'bg_3_near.png': 'bg-port-near.png',
+    'bg_4_near.png': 'bg-mountain-near.png',
+    'bg_5_near.png': 'bg-capitol-near.png',
+}
 
 # 4x4 tileset grid -> 16 tiles of 32x32. Row 4 holds non-full-tile pieces whose
 # placement inside the 32x32 cell is given here ('top' | 'bottom' | 'fill').
@@ -270,6 +293,18 @@ def process_portraits(raw: Path, out_dir: Path) -> dict | None:
     return {'frame': [size, size], 'frames': cols * rows}
 
 
+def process_background(src_name: str, out_name: str, raw: Path, out_dir: Path) -> dict | None:
+    src = raw / src_name
+    if not src.exists():
+        return None
+    img = Image.open(src).convert('RGBA').resize(BG_SIZE, Image.Resampling.BOX)
+    arr = np.array(img)
+    # Harden the alpha of near layers so edges stay crisp pixel art.
+    arr[..., 3] = np.where(arr[..., 3] > 128, 255, 0).astype(np.uint8)
+    Image.fromarray(quantize(arr, 96)).save(out_dir / out_name, optimize=True)
+    return {'frame': list(BG_SIZE), 'frames': 1}
+
+
 def preview(out_dir: Path, names: list[str], dest: Path) -> None:
     """Contact sheet at 3x on a mid-grey background, for eyeballing results."""
     images = [Image.open(out_dir / n) for n in names]
@@ -300,6 +335,10 @@ def main() -> None:
             manifest[sheet.out] = info
     for src_name, out_name in TILESETS.items():
         info = process_tileset(src_name, out_name, raw, out_dir)
+        if info:
+            manifest[out_name] = info
+    for src_name, out_name in BACKGROUNDS.items():
+        info = process_background(src_name, out_name, raw, out_dir)
         if info:
             manifest[out_name] = info
     info = process_portraits(raw, out_dir)

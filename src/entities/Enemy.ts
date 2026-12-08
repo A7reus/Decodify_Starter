@@ -20,6 +20,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   contactDamage = 1;
   /** Whether landing on it from above hurts it (spiky enemies say no). */
   stompable = true;
+  /** Sheets with a drawn "defeated" pose set this; placeholders get squashed. */
+  deadFrame?: number;
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string, frame = 0) {
     super(scene, x, y, texture, frame);
@@ -75,6 +77,13 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.body.checkCollision.none = true;
     this.body.setVelocity(0, 0);
     this.body.setAllowGravity(false);
+    if (this.deadFrame !== undefined) {
+      this.anims.stop();
+      this.setFrame(this.deadFrame);
+      this.clearTint();
+      this.scene.tweens.add({ targets: this, alpha: 0, delay: 450, duration: 300, onComplete: () => this.destroy() });
+      return;
+    }
     this.scene.tweens.add({
       targets: this,
       scaleY: 0.15,

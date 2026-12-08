@@ -1,5 +1,6 @@
-import level11 from './world1/1-1.json';
-import level12 from './world1/1-2.json';
+import stage1 from './world1/stage1.json';
+import stage3 from './world1/stage3.json';
+import stage5 from './world1/stage5.json';
 import type { LevelDef } from '@/types';
 
 /**
@@ -22,12 +23,9 @@ export interface World {
 export const WORLDS: World[] = [
   {
     id: 1,
-    name: 'Meadow World',
-    levels: [
-      level11 as unknown as LevelDef,
-      level12 as unknown as LevelDef,
-      // TODO(workshop): add your level here (challenge 3).
-    ],
+    name: 'The Demon Kingdom',
+    // Stages 2 (Elior Forest) and 4 (Mount Zaltana) slot in between later.
+    levels: [stage1, stage3, stage5] as unknown as LevelDef[],
   },
 ];
 

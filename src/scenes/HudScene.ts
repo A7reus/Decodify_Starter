@@ -34,7 +34,7 @@ export class HudScene extends Phaser.Scene {
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
   private toastTimer?: Phaser.Time.TimerEvent;
-  private boss?: { bar: Phaser.GameObjects.Rectangle; name: Phaser.GameObjects.Text; width: number };
+  private boss?: { bar: Phaser.GameObjects.Rectangle; name: Phaser.GameObjects.Text; frame: Phaser.GameObjects.Rectangle; width: number };
 
   constructor() {
     super(SCENES.HUD);
@@ -90,7 +90,7 @@ export class HudScene extends Phaser.Scene {
       .on('pointerdown', () => this.pauseGame());
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 70, '', {
+      .text(GAME.WIDTH / 2, 96, '', {
         fontFamily: GAME.FONT,
         fontSize: '17px',
         color: '#ffffff',
@@ -201,10 +201,15 @@ export class HudScene extends Phaser.Scene {
   }
 
   private showBoss(name: string, hp: number, maxHp: number): void {
+    // maxHp 0 means the fight is over: hide the bar.
+    if (maxHp <= 0) {
+      if (this.boss) for (const part of [this.boss.bar, this.boss.name, this.boss.frame]) part.setVisible(false);
+      return;
+    }
     if (!this.boss) {
       const width = 420;
       const y = GAME.HEIGHT - 28;
-      this.add.rectangle(GAME.WIDTH / 2, y, width + 8, 18, 0x120a16, 0.9).setStrokeStyle(2, 0xe8b04a).setDepth(DEPTH.hud);
+      const frame = this.add.rectangle(GAME.WIDTH / 2, y, width + 8, 18, 0x120a16, 0.9).setStrokeStyle(2, 0xe8b04a).setDepth(DEPTH.hud);
       const bar = this.add
         .rectangle(GAME.WIDTH / 2 - width / 2, y, width, 10, 0xd8303f)
         .setOrigin(0, 0.5)
@@ -220,9 +225,9 @@ export class HudScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setDepth(DEPTH.hud);
-      this.boss = { bar, name: label, width };
-      this.toast.setY(GAME.HEIGHT - 110);
+      this.boss = { bar, name: label, frame, width };
     }
+    for (const part of [this.boss.bar, this.boss.name, this.boss.frame]) part.setVisible(true);
     this.boss.name.setText(name);
     this.tweens.add({ targets: this.boss.bar, scaleX: Math.max(0, hp / maxHp), duration: 160 });
   }

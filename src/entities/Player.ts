@@ -47,6 +47,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private action?: { anim: string; until: number };
   /** Base opacity; the invisibility potion lowers it. */
   ghostAlpha = 1;
+  /** True while hanging from the grapple: the Grapple system drives movement. */
+  swinging = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -85,6 +87,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const upCap = Math.max(TUNING.maxFall, TUNING.springVelocity, TUNING.jumpVelocity);
     this.body.setMaxVelocity(TUNING.maxRun * 2.2, upCap);
     if (this.body.velocity.y > TUNING.maxFall) this.body.setVelocityY(TUNING.maxFall);
+
+    if (this.swinging) {
+      this.play(this.action && time < this.action.until ? this.action.anim : PLAYER_ANIM.swing, true);
+      this.setAlpha((this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1) * this.ghostAlpha);
+      return;
+    }
 
     // --- coyote time + jump buffer -------------------------------------
     this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);
@@ -162,6 +170,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   revive(x: number, y: number): void {
     this.scene.tweens.killTweensOf(this);
     this.dead = false;
+    this.swinging = false;
+    this.body.setAllowGravity(true);
     this.action = undefined;
     this.body.checkCollision.none = false;
     this.clearTint();

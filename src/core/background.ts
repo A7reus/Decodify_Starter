@@ -22,8 +22,11 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
         .setOrigin(0)
         .setDisplaySize(GAME.WIDTH, GAME.HEIGHT)
         .setScrollFactor(factor, 0)
-        .setDepth(DEPTH.background);
+        .setDepth(DEPTH.background)
+        // Dim the painting a little so the playfield reads in front of it.
+        .setTint(0xa8a4b4);
     }
+    addNearLayer(scene, `${bgKey}-near`, widthPx);
     return;
   }
 
@@ -94,4 +97,16 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     clouds.fillEllipse(x, y, 150, 34);
     clouds.fillEllipse(x + 50, y - 12, 100, 30);
   }
+}
+
+/** Silhouette mid-layer (transparent top half), tiled sideways at 0.6 parallax. */
+function addNearLayer(scene: Phaser.Scene, key: string, widthPx: number): void {
+  if (!scene.textures.exists(key)) return;
+  const factor = 0.6;
+  scene.add
+    .tileSprite(0, 0, widthPx * factor + GAME.WIDTH, GAME.HEIGHT, key)
+    .setOrigin(0)
+    .setScrollFactor(factor, 0)
+    .setDepth(DEPTH.hills)
+    .setAlpha(0.9);
 }

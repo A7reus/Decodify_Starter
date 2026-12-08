@@ -7,10 +7,12 @@ import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
 import { Bolt } from '@/entities/Bolt';
+import type { Boss } from '@/entities/bosses/Boss';
 import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Citizen } from '@/entities/Citizen';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
+import type { GrapplePoint } from '@/entities/GrapplePoint';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Pickup } from '@/entities/Pickup';
@@ -19,6 +21,7 @@ import type { Shot } from '@/entities/Shot';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState, type PotionKind } from '@/systems/GameState';
+import { Grapple } from '@/systems/Grapple';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
@@ -64,6 +67,13 @@ export class GameScene extends Phaser.Scene {
   level!: LevelManager;
   player!: Player;
   levelDef!: LevelDef;
+  /** Bosses register themselves here when spawned. */
+  bosses: Boss[] = [];
+  /** Grapple rings register themselves here when spawned. */
+  grapplePoints: GrapplePoint[] = [];
+  private grapple?: Grapple;
+  /** Set when the final boss falls: the exit leads to the ending. */
+  private finale = false;
 
   private finished = false;
   private dying = false;
@@ -95,6 +105,9 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
+    this.bosses = [];
+    this.grapplePoints = [];
+    this.finale = false;
     this.nextShotAt = 0;
     this.shieldUntil = 0;
     this.ghostUntil = 0;
@@ -124,10 +137,13 @@ export class GameScene extends Phaser.Scene {
 
     this.level = new LevelManager(this, def);
     this.level.build();
+    // Boss levels: the exit stays shut until the boss falls.
+    if (this.bosses.length > 0) this.level.goal?.seal();
 
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
     this.respawnPoint = { ...spawn };
+    this.grapple = new Grapple(this, this.player, this.grapplePoints, () => this.hasAbility('grapple'));
     this.lastSafe = { ...spawn };
 
     this.shieldAura = this.add
@@ -169,6 +185,7 @@ export class GameScene extends Phaser.Scene {
     if (this.finished || this.dying) return;
 
     this.player.update(time, delta);
+    this.grapple?.update(delta);
     this.carryRiders();
     this.trackSafeGround(delta);
     this.updateEffects(time);
@@ -176,6 +193,11 @@ export class GameScene extends Phaser.Scene {
     if (input.consumeShoot()) this.shoot(time);
 
     if (this.player.y > this.level.heightPx + 64) this.hazardHit();
+  }
+
+  /** Learned from a boss, or granted by the level (so skipping ahead still works). */
+  hasAbility(ability: string): boolean {
+    return save.hasAbility(ability) || (this.levelDef.abilities ?? []).includes(ability);
   }
 
   /** True while the invisibility potion is active: enemies lose track of you. */
@@ -342,6 +364,7 @@ export class GameScene extends Phaser.Scene {
       this.killPlayer();
       return;
     }
+    this.grapple?.release(false);
     this.player.placeAt(this.lastSafe.x, this.lastSafe.y);
     this.player.grantInvulnerability(900);
     this.cameras.main.flash(120, 255, 80, 80);
@@ -490,7 +513,55 @@ export class GameScene extends Phaser.Scene {
     };
 
     this.scene.stop(SCENES.HUD);
-    this.scene.start(SCENES.RESULT, result);
+    this.scene.start(this.finale ? SCENES.ENDING : SCENES.RESULT, result);
+  }
+
+  /**
+   * The Nerd crossed into a boss arena: raise a wall one tile behind the
+   * arena's left edge so there is no running away.
+   */
+  sealArena(tileX: number): void {
+    const size = this.level.tileSize;
+    const x = (tileX - 1) * size;
+    const rows = this.levelDef.map.length;
+    const height = rows * size;
+    const wall = this.add.rectangle(x + size / 2, height / 2, size, height, 0x000000, 0);
+    this.physics.add.existing(wall, true);
+    this.level.solids.add(wall);
+    const bars = this.add.graphics().setDepth(DEPTH.items);
+    for (let row = 0; row < rows; row++) {
+      if (this.level.isSolidAt(x + size / 2, row * size + size / 2)) continue;
+      bars.fillStyle(0x2a2230, 0.85).fillRect(x, row * size, size, size);
+      bars.fillStyle(0x8a7a94, 1).fillRect(x + 6, row * size, 4, size).fillRect(x + 22, row * size, 4, size);
+    }
+    bars.setAlpha(0);
+    this.tweens.add({ targets: bars, alpha: 1, duration: 300 });
+    // Shove the player off the wall if they stood on its column.
+    if (this.player.x < x + size + 12) this.player.x = x + size + 14;
+    // A fall during the fight must not respawn outside the sealed wall.
+    this.respawnPoint = { x: x + size * 2.5, y: this.player.y };
+    this.lastSafe = { ...this.respawnPoint };
+  }
+
+  /** A general falls: learn their technique and open the way out. */
+  onBossDefeated(ability: string): void {
+    save.unlockAbility(ability);
+    this.level.goal?.unseal();
+    const names: Record<string, string> = {
+      grapple: 'GRAPPLE HOOK learned! Press K near a glowing ring to swing.',
+      doublejump: 'DOUBLE JUMP learned! Jump again in mid-air.',
+    };
+    bus.emit('toast', { text: names[ability] ?? 'The way is open.' });
+    bus.emit('boss:changed', { name: '', hp: 0, maxHp: 0 });
+  }
+
+  /** Chad is beaten: the cage opens and the exit leads to the ending. */
+  onFinalBossDefeated(): void {
+    this.finale = true;
+    this.level.goal?.unseal();
+    this.events.emit('finale');
+    bus.emit('toast', { text: 'Chad is beaten! Free Pookie!' });
+    bus.emit('boss:changed', { name: '', hp: 0, maxHp: 0 });
   }
 
   /** Pause entry point shared by the keyboard and the HUD pause button. */
