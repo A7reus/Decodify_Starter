@@ -10,6 +10,7 @@ import { Citizen, type CitizenVariant } from '@/entities/Citizen';
 import { Flyer } from '@/entities/enemies/Flyer';
 import { DECKHAND, HELLGUARD, IMP_JAILER, Patroller } from '@/entities/enemies/Patroller';
 import { Pickup } from '@/entities/Pickup';
+import { GrapplePoint } from '@/entities/GrapplePoint';
 import { Bilgefang } from '@/entities/bosses/Bilgefang';
 import { Chad } from '@/entities/bosses/Chad';
 import { POTION_KINDS } from '@/systems/GameState';
@@ -76,6 +77,9 @@ registerEntity('boss.bilgefang', (scene, spec) => new Bilgefang(scene, spec.x, s
 registerEntity('boss.chad', (scene, spec) =>
   new Chad(scene, spec.x, spec.y, Number(spec.arenaLeft ?? 0), Number(spec.arenaRight ?? 0)),
 );
+
+/** A ring the grapple can hook. */
+registerEntity('grapple', (scene, spec) => new GrapplePoint(scene, spec.x, spec.y));
 
 registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 
