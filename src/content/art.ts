@@ -57,8 +57,16 @@ export const ITEM = {
   coin: 3,
   coinTurn: 4,
   coinEdge: 5,
+  coinStack: 6,
+  key: 7,
   relicHook: 8,
   relicFeather: 9,
+  heart: 10,
+  bolts: 11,
+  crystal: 12,
+  sack: 13,
+  scroll: 14,
+  scrunchie: 15,
 } as const;
 export const FX = {
   bolt: 0,
@@ -96,8 +104,18 @@ export const OBJECT = {
   lanternOn: 1,
   ring: 2,
   ringDim: 3,
+  crate: 4,
+  crateCracked: 5,
+  chest: 6,
+  chestOpen: 7,
+  shopSign: 8,
   cage: 9,
+  leverLeft: 10,
+  leverRight: 11,
   sign: 12,
+  cellDoor: 13,
+  banner: 14,
+  plate: 15,
 } as const;
 /** Exit door per theme, in `doors.png`. */
 export const DOOR_FRAME: Record<string, number> = { dungeon: 0, forest: 1, port: 2, mountain: 3, capitol: 4 };
