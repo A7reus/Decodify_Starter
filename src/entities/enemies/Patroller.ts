@@ -16,6 +16,8 @@ export interface PatrolConfig {
   chase?: { range: number; speed: number };
   /** Bolts from the side it faces bounce off. */
   shieldFront?: boolean;
+  /** Covered in thorns: stomping it hurts you instead. */
+  spiky?: boolean;
   /** Drawn sheet (enemy layout) and its body; used when the art is loaded. */
   art?: { key: string; body: PatrolConfig['body'] };
 }
@@ -34,8 +36,8 @@ export function footShift(body: Body, frameHeight: number): number {
 export class Patroller extends Enemy {
   private dir = -1;
   private readonly config: PatrolConfig;
-  private readonly walkAnim: string;
-  private readonly drawn: boolean;
+  protected readonly walkAnim: string;
+  protected readonly drawn: boolean;
 
   constructor(scene: GameScene, x: number, y: number, config: PatrolConfig) {
     const art = config.art && scene.textures.exists(config.art.key) ? config.art : undefined;
@@ -49,6 +51,7 @@ export class Patroller extends Enemy {
     this.body.setSize(body.width, body.height);
     this.body.setOffset(body.offsetX, body.offsetY);
     if (art) this.deadFrame = ENEMY_FRAMES.defeated;
+    if (config.spiky) this.stompable = false;
     this.walkAnim = art ? ensureLoop(scene, art.key, 5, [...ENEMY_FRAMES.walk]) : ensureLoop(scene, config.texture, 5);
     this.play(this.walkAnim);
     scene.groups.enemies.add(this);
@@ -124,6 +127,18 @@ export const DECKHAND: PatrolConfig = {
   body: BODY_40,
   chase: { range: 200, speed: 175 },
   art: { key: ART.deckhand, body: { width: 24, height: 38, offsetX: 20, offsetY: 25 } },
+};
+
+export const THORNLING: PatrolConfig = {
+  texture: PH.imp,
+  hp: 3,
+  speed: 50,
+  points: 150,
+  body: BODY_40,
+  spiky: true,
+  // "Charging" at a crawl: it stops to bristle its thorns when you get close.
+  chase: { range: 90, speed: 20 },
+  art: { key: ART.thornling, body: { width: 22, height: 32, offsetX: 21, offsetY: 31 } },
 };
 
 export const HELLGUARD: PatrolConfig = {
