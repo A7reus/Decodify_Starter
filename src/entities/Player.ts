@@ -217,8 +217,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setVelocity(away * TUNING.knockbackX, -TUNING.knockbackY);
     this.play(PLAYER_ANIM.hurt, true);
 
-    this.setTint(0xff8a8a);
-    this.scene.time.delayedCall(150, () => this.clearTint());
+    // Flash white, then red, so the hit reads even in a busy fight.
+    this.setTintFill(0xffffff);
+    this.scene.time.delayedCall(60, () => {
+      this.setTint(0xff6a6a);
+      this.scene.time.delayedCall(140, () => this.clearTint());
+    });
     return true;
   }
 
