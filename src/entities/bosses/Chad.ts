@@ -4,12 +4,24 @@ import { ART, FX } from '@/content/art';
 import { PH } from '@/core/placeholders';
 import { IMP_JAILER, Patroller } from '@/entities/enemies/Patroller';
 import { Shot } from '@/entities/Shot';
+import { roast, type Roast } from '@/ai/roast';
+import { bus } from '@/core/EventBus';
 import { sfx } from '@/systems/Sfx';
 import type { GameScene } from '@/scenes/GameScene';
 import { Boss, pick } from './Boss';
 
 const P1 = { walk: 2, raise: 3, slam: 4, cast: 5, summon: 6 } as const;
 const P2 = { roar: 2, dive: 3, slash: 4, rain: 5, orb: 6 } as const;
+
+/** Chad's face in portraits.png. */
+const PORTRAIT = 2;
+const TAUNT_MS_PER_LINE = 3200;
+/** What Chad says to a player whose record gives him nothing to mock. */
+const CLEAN_RUN_TAUNT = [
+  'So, little brother. You actually made it.',
+  'Not a scratch on you. Mother would be so proud.',
+  'Shame it all ends here, in my throne room.',
+];
 
 /**
  * Chad, the Demon King. Phase 1 on foot (sword slams, fireballs, summoned
@@ -23,6 +35,10 @@ export class Chad extends Boss {
   private readonly arenaLeftPx: number;
   private readonly arenaRightPx: number;
   private diving = false;
+  /** The pre-fight roast, asked for as soon as the level loads. */
+  private readonly taunt: Roast;
+  private aiTaunt: string[] | null = null;
+  private gloatingUntil = 0;
 
   constructor(scene: GameScene, x: number, y: number, arenaLeft: number, arenaRight: number) {
     super(scene, x, y, {
@@ -37,9 +53,28 @@ export class Chad extends Boss {
     this.floorY = y + GAME.TILE_SIZE / 2;
     this.arenaLeftPx = arenaLeft * GAME.TILE_SIZE;
     this.arenaRightPx = arenaRight * GAME.TILE_SIZE;
+    // Ask early: the throne room is a whole level away, plenty of time for the model.
+    this.taunt = roast('chad', "Chad's throne room, the moment before the final battle with his little brother.", 3);
+    void this.taunt.ai.then((lines) => {
+      this.aiTaunt = lines;
+    });
+  }
+
+  /** Before the first blow, Chad roasts the run so far. He does not attack while he gloats. */
+  protected override engage(): void {
+    super.engage();
+    const lines = this.aiTaunt ?? (this.taunt.lines.length > 0 ? this.taunt.lines : CLEAN_RUN_TAUNT);
+    bus.emit('boss:taunt', { speaker: 'Chad', portrait: PORTRAIT, lines, msPerLine: TAUNT_MS_PER_LINE });
+    this.busyUntil = this.scene.time.now + lines.length * TAUNT_MS_PER_LINE;
+    this.gloatingUntil = this.busyUntil;
   }
 
   override hit(damage: number, fromX: number): boolean {
+    // No cheap shots while he is gloating.
+    if (this.scene.time.now < this.gloatingUntil) {
+      sfx.play('block');
+      return false;
+    }
     // Invulnerable while transforming.
     if (this.phase === 2 && this.scene.time.now < this.busyUntil && this.frame.name === String(P2.roar)) return false;
     const killed = super.hit(damage, fromX);
