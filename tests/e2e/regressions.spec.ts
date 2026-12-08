@@ -73,7 +73,7 @@ test('level select keyboard works after revisiting and pressing U', async ({ pag
   await page.waitForFunction(
     () => {
       const game = (window as { __DECODIFY__?: AnyGame }).__DECODIFY__;
-      return game.scene.isActive('Game') && game.scene.getScene('Game').levelDef?.id === '3';
+      return game.scene.isActive('Game') && game.scene.getScene('Game').levelDef?.id === '2';
     },
     null,
     { timeout: 5000 },

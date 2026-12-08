@@ -9,6 +9,8 @@ import { Checkpoint } from '@/entities/Checkpoint';
 import { Citizen, type CitizenVariant } from '@/entities/Citizen';
 import { Flyer } from '@/entities/enemies/Flyer';
 import { DECKHAND, HELLGUARD, IMP_JAILER, Patroller, THORNLING } from '@/entities/enemies/Patroller';
+import { Skarra } from '@/entities/bosses/Skarra';
+import { Golem } from '@/entities/enemies/Golem';
 import { SporeShooter } from '@/entities/enemies/SporeShooter';
 import { Pickup } from '@/entities/Pickup';
 import { Chest, Collectible, Crate, Gate, Lever, PressurePlate, createDecor } from '@/entities/Props';
@@ -64,6 +66,8 @@ registerEntity('enemy.imp', (scene, spec) => new Patroller(scene, spec.x, spec.y
 registerEntity('enemy.deckhand', (scene, spec) => new Patroller(scene, spec.x, spec.y, DECKHAND));
 registerEntity('enemy.thornling', (scene, spec) => new Patroller(scene, spec.x, spec.y, THORNLING));
 registerEntity('enemy.spore', (scene, spec) => new SporeShooter(scene, spec.x, spec.y));
+registerEntity('enemy.golem', (scene, spec) => new Golem(scene, spec.x, spec.y));
+registerEntity('enemy.wisp', (scene, spec) => new Flyer(scene, spec.x, spec.y, 'frost'));
 registerEntity('enemy.hellguard', (scene, spec) => new Patroller(scene, spec.x, spec.y, HELLGUARD));
 registerEntity('enemy.bat', (scene, spec) => new Flyer(scene, spec.x, spec.y, 'swoop'));
 registerEntity('enemy.gull', (scene, spec) => new Flyer(scene, spec.x, spec.y, 'dive'));
@@ -79,6 +83,9 @@ registerEntity('citizen', (scene, spec) => {
  * one tile behind it); Chad also needs `arenaRight` to keep his flight inside.
  */
 registerEntity('boss.bilgefang', (scene, spec) => new Bilgefang(scene, spec.x, spec.y, Number(spec.arenaLeft ?? 0)));
+registerEntity('boss.skarra', (scene, spec) =>
+  new Skarra(scene, spec.x, spec.y, Number(spec.arenaLeft ?? 0), Number(spec.arenaRight ?? 0)),
+);
 registerEntity('boss.chad', (scene, spec) =>
   new Chad(scene, spec.x, spec.y, Number(spec.arenaLeft ?? 0), Number(spec.arenaRight ?? 0)),
 );

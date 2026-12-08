@@ -1,6 +1,7 @@
 import stage1 from './world1/stage1.json';
 import stage2 from './world1/stage2.json';
 import stage3 from './world1/stage3.json';
+import stage4 from './world1/stage4.json';
 import stage5 from './world1/stage5.json';
 import type { LevelDef } from '@/types';
 
@@ -25,8 +26,7 @@ export const WORLDS: World[] = [
   {
     id: 1,
     name: 'The Demon Kingdom',
-    // Stage 4 (Mount Zaltana) slots in later.
-    levels: [stage1, stage2, stage3, stage5] as unknown as LevelDef[],
+    levels: [stage1, stage2, stage3, stage4, stage5] as unknown as LevelDef[],
   },
 ];
 

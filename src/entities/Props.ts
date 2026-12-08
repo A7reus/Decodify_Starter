@@ -218,13 +218,14 @@ export class PressurePlate extends FloorProp implements Touchable {
   }
 }
 
-export type CollectibleKind = 'key' | 'crystal' | 'scroll' | 'scrunchie' | 'sack';
+export type CollectibleKind = 'key' | 'crystal' | 'scroll' | 'scrunchie' | 'sack' | 'heart';
 const COLLECTIBLE_FRAME: Record<CollectibleKind, number> = {
   key: ITEM.key,
   crystal: ITEM.crystal,
   scroll: ITEM.scroll,
   scrunchie: ITEM.scrunchie,
   sack: ITEM.sack,
+  heart: ITEM.heart,
 };
 
 /** Keys, coin sacks and the secret collectibles (crystal, lore scroll, Pookie's scrunchie). */
@@ -246,7 +247,12 @@ export class Collectible extends Phaser.Physics.Arcade.Sprite implements Touchab
     this.body.setSize(24, 24);
     this.setDepth(DEPTH.items);
     scene.groups.props.add(this);
-    if (kind !== 'key' && kind !== 'sack') {
+    if (kind === 'heart') {
+      // Dropped by a defeated enemy: blinks, then vanishes if left alone.
+      this.setScale(0.8);
+      scene.time.delayedCall(6000, () => this.active && !this.taken && scene.tweens.add({ targets: this, alpha: 0.2, duration: 120, yoyo: true, repeat: 8 }));
+      scene.time.delayedCall(8200, () => this.active && !this.taken && this.destroy());
+    } else if (kind !== 'key' && kind !== 'sack') {
       // Secrets glint so a sharp eye can spot them.
       scene.tweens.add({ targets: this, alpha: 0.65, duration: 500, yoyo: true, repeat: -1 });
     }
@@ -261,7 +267,11 @@ export class Collectible extends Phaser.Physics.Arcade.Sprite implements Touchab
     scene.tweens.add({ targets: this, y: this.y - 24, alpha: 0, scale: 1.8, duration: 260, onComplete: () => this.destroy() });
     scene.flashFx(this.x, this.y, FX.burst, 1.5);
     sfx.play('potion');
-    if (this.kind === 'key') {
+    if (this.kind === 'heart') {
+      const healed = gameState.heal(1);
+      scene.popNumber(this.x, this.y - 20, healed > 0 ? '+1 ♥' : '+50', healed > 0 ? '#ff6b81' : '#ffd166');
+      if (healed === 0) gameState.addScore(50);
+    } else if (this.kind === 'key') {
       gameState.addKey();
       bus.emit('toast', { text: 'Got a key. It opens a locked gate.' });
     } else if (this.kind === 'sack') {

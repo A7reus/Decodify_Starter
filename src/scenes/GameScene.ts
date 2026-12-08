@@ -18,7 +18,7 @@ import type { GrapplePoint } from '@/entities/GrapplePoint';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Pickup } from '@/entities/Pickup';
-import { Crate, Gate, Lever, type Touchable } from '@/entities/Props';
+import { Collectible, Crate, Gate, Lever, type Touchable } from '@/entities/Props';
 import { PLAYER_ANIM, type Player } from '@/entities/Player';
 import type { Shot } from '@/entities/Shot';
 import type { Spring } from '@/entities/Spring';
@@ -58,6 +58,8 @@ interface GameSceneData {
 const SHOOT_COOLDOWN_MS = 320;
 /** Damage a stomp deals (a bolt deals 1). */
 const STOMP_DAMAGE = 2;
+/** Chance that a defeated enemy leaves a heart behind. */
+const HEART_DROP_CHANCE = 0.12;
 const POTION_MS = { shield: 6000, ghost: 7000 } as const;
 const HEAL_AMOUNT = 2;
 
@@ -161,6 +163,9 @@ export class GameScene extends Phaser.Scene {
     this.player = createPlayer(this, spawn.x, spawn.y);
     this.respawnPoint = { ...spawn };
     this.grapple = new Grapple(this, this.player, this.grapplePoints, () => this.hasAbility('grapple'));
+    this.player.canAirJump = () => this.hasAbility('doublejump');
+    // Double jump: a puff of feather-light wind under his feet.
+    this.player.on('airjump', () => this.flashFx(this.player.x, this.player.body.bottom - 4, FX.wind, 0.9));
     this.lastSafe = { ...spawn };
 
     this.shieldAura = (
@@ -345,7 +350,16 @@ export class GameScene extends Phaser.Scene {
     this.popNumber(enemy.x, enemy.body.top - 6, String(damage), killed ? '#ffd166' : '#ffffff');
     if (killed) this.flashFx(enemy.x, enemy.y, FX.poof, 1.6);
     sfx.play(killed ? 'kill' : 'hit');
-    if (killed) gameState.addScore(enemy.points);
+    if (killed) this.onEnemyKilled(enemy);
+  }
+
+  /** Score, and now and then a heart for the Nerd. Bosses never drop one. */
+  private onEnemyKilled(enemy: Enemy): void {
+    gameState.addScore(enemy.points);
+    if ((this.bosses as Enemy[]).includes(enemy) || Math.random() >= HEART_DROP_CHANCE) return;
+    const x = enemy.x;
+    const y = enemy.body.top;
+    this.time.delayedCall(200, () => new Collectible(this, x, y, 'heart'));
   }
 
   private boltSpark(bolt: Bolt): void {
@@ -368,7 +382,7 @@ export class GameScene extends Phaser.Scene {
       this.flashFx(enemy.x, enemy.body.top, killed ? FX.poof : FX.sparkBig, killed ? 1.6 : 1.2);
       this.popNumber(enemy.x, enemy.body.top - 6, String(STOMP_DAMAGE), killed ? '#ffd166' : '#ffffff');
       sfx.play(killed ? 'kill' : 'stomp');
-      if (killed) gameState.addScore(enemy.points);
+      if (killed) this.onEnemyKilled(enemy);
       return;
     }
 

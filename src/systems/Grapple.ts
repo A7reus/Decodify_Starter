@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { ART, FX } from '@/content/art';
 import { bus } from '@/core/EventBus';
 import type { GrapplePoint } from '@/entities/GrapplePoint';
 import { PLAYER_ANIM, type Player } from '@/entities/Player';
@@ -31,6 +32,9 @@ export class Grapple {
   private angle = 0;
   private omega = 0;
   private readonly rope: Phaser.GameObjects.Graphics;
+  /** Drawn chain and hook (FX sheet); the graphics line is the fallback. */
+  private readonly chain?: Phaser.GameObjects.TileSprite;
+  private readonly hook?: Phaser.GameObjects.Image;
   private warned = false;
 
   constructor(
@@ -40,6 +44,15 @@ export class Grapple {
     private readonly learned: () => boolean,
   ) {
     this.rope = scene.add.graphics().setDepth(DEPTH.player - 1);
+    if (scene.textures.exists(ART.fx)) {
+      this.chain = scene.add
+        .tileSprite(0, 0, 32, 32, ART.fx, FX.chain)
+        .setOrigin(0, 0.5)
+        .setScale(1, 0.55)
+        .setDepth(DEPTH.player - 1)
+        .setVisible(false);
+      this.hook = scene.add.image(0, 0, ART.fx, FX.hook).setDepth(DEPTH.player - 1).setScale(0.8).setVisible(false);
+    }
   }
 
   get active(): boolean {
@@ -130,9 +143,22 @@ export class Grapple {
     player.body.setVelocity((tx - player.x) / dt, (ty - player.y) / dt);
     if (Math.abs(this.omega) > 0.2) player.setFlipX(this.omega < 0);
 
+    this.drawRope(player.x, player.y - 10, anchor.x, anchor.y);
+  }
+
+  private drawRope(x0: number, y0: number, x1: number, y1: number): void {
+    if (this.chain && this.hook) {
+      const angle = Math.atan2(y1 - y0, x1 - x0);
+      const length = Math.hypot(x1 - x0, y1 - y0);
+      this.chain.setPosition(x0, y0).setRotation(angle).setVisible(true);
+      this.chain.width = Math.max(1, length - 10);
+      // The hook art points right: aim it along the chain, biting into the ring.
+      this.hook.setPosition(x1, y1).setRotation(angle).setVisible(true);
+      return;
+    }
     this.rope.clear();
-    this.rope.lineStyle(2, 0x3a2a1e, 1).lineBetween(player.x, player.y - 10, anchor.x, anchor.y);
-    this.rope.lineStyle(1, 0xc8a070, 1).lineBetween(player.x, player.y - 11, anchor.x, anchor.y - 1);
+    this.rope.lineStyle(2, 0x3a2a1e, 1).lineBetween(x0, y0, x1, y1);
+    this.rope.lineStyle(1, 0xc8a070, 1).lineBetween(x0, y0 - 1, x1, y1 - 1);
   }
 
   /** Let go, flinging the Nerd along the swing. A jump release adds lift. */
@@ -144,6 +170,8 @@ export class Grapple {
     const vy = -Math.sin(this.angle) * speed;
     this.anchor = undefined;
     this.rope.clear();
+    this.chain?.setVisible(false);
+    this.hook?.setVisible(false);
     player.swinging = false;
     player.body.setAllowGravity(true);
     player.body.setVelocity(Phaser.Math.Clamp(vx * 1.1, -560, 560), Math.min(vy, 0) - (jump ? RELEASE_JUMP : 0));

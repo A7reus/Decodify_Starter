@@ -52,6 +52,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   swinging = false;
   /** Artifact modifiers (Swift Sandals, Iron Aegis). */
   speedMult = 1;
+  /** Whether the double jump is learned. GameScene wires this up. */
+  canAirJump: () => boolean = () => false;
+  private airJumps = 0;
   invulnMult = 1;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
@@ -84,6 +87,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     const dt = Math.min(delta, 40) / 1000;
     const onGround = this.body.blocked.down;
+    if (onGround) this.airJumps = 1;
 
     // Terminal velocity is enforced here so the tuning panel can change it.
     // The Arcade cap is symmetric, so it must not clip upward launches
@@ -200,7 +204,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
    * See docs/CHALLENGES.md, challenge 8.
    */
   protected tryAirJump(): boolean {
-    return false;
+    if (this.airJumps <= 0 || !this.canAirJump()) return false;
+    this.airJumps -= 1;
+    this.body.setVelocityY(-TUNING.jumpVelocity * 0.92);
+    sfx.play('jump');
+    this.playAction(PLAYER_ANIM.flip, 320);
+    this.emit('airjump');
+    return true;
   }
 
   springBounce(): void {
