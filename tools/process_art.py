@@ -46,6 +46,11 @@ class Sheet:
     outline: bool = True
     # Cells to drop (empty cells in the art).
     skip: list[int] = field(default_factory=list)
+    # Icon sheets: scale every cell on its own to fill the frame (sizes differ
+    # on purpose, e.g. a bolt vs. a fireball) instead of one shared scale.
+    fit_each: bool = False
+    # Where the sprite sits in its frame: 'bottom' (characters) or 'center' (icons).
+    anchor: str = 'bottom'
 
 
 SHEETS: list[Sheet] = [
@@ -65,7 +70,32 @@ SHEETS: list[Sheet] = [
     Sheet('enemy_gullwing.png', 'enemy-gull.png', 2, 2, (64, 64), ref_height=30),
     Sheet('enemy_thornling.png', 'enemy-thornling.png', 2, 2, (64, 64), ref_height=40),
     Sheet('enemy_spore_shooter.png', 'enemy-spore.png', 2, 2, (64, 64), ref_height=42),
+    Sheet('enemy_hellguard.png', 'enemy-hellguard.png', 2, 2, (64, 64), ref_height=46),
+    Sheet('enemy_ember_imp.png', 'enemy-emberimp.png', 2, 2, (64, 64), ref_height=36),
+    Sheet('enemy_rock_golem.png', 'enemy-golem.png', 2, 2, (64, 64), ref_height=50),
+    Sheet('enemy_frost_wisp.png', 'enemy-wisp.png', 2, 2, (64, 64), ref_height=34),
+    # Icons and objects (4x4 unless noted; see asset-prompts.md for the order).
+    Sheet('items.png', 'items.png', 4, 4, (32, 32), ref_height=28, fit_each=True, anchor='center'),
+    Sheet('projectiles_fx.png', 'fx.png', 4, 4, (32, 32), ref_height=28, fit_each=True, anchor='center'),
+    Sheet('ui_hud.png', 'ui.png', 4, 4, (32, 32), ref_height=28, fit_each=True, anchor='center'),
+    Sheet('artifacts.png', 'artifacts.png', 3, 3, (40, 40), ref_height=36, fit_each=True, anchor='center'),
+    Sheet('objects.png', 'objects.png', 4, 4, (48, 64), ref_height=60, ref_cell=1),
+    Sheet('exit_doors.png', 'doors.png', 5, 1, (48, 96), ref_height=92),
 ]
+
+# Full-screen illustrations (title, map, story panels): JPEG keeps them small.
+ILLUSTRATIONS = {
+    'title_background.png': 'title-bg.jpg',
+    'world_map.png': 'world-map.jpg',
+    'shop_background.png': 'shop-bg.jpg',
+    'game_over.png': 'game-over.jpg',
+    'cutscene_1_invitation.png': 'story-1.jpg',
+    'cutscene_2_ambush.png': 'story-2.jpg',
+    'cutscene_3_escape.png': 'story-3.jpg',
+    'ending_pacifist.png': 'ending-pacifist.jpg',
+    'ending_militarist.png': 'ending-militarist.jpg',
+}
+LOGO = ('title_logo.png', 'logo.png', 560)
 
 # Backgrounds: far layers are opaque paintings, near layers are transparent
 # silhouettes along the bottom. Both are scaled to the 960x540 view.
@@ -210,8 +240,11 @@ def process_sheet(sheet: Sheet, raw: Path, out_dir: Path) -> dict | None:
             continue
         x0, y0, x1, y1 = box
         crop = img[y0:y1, x0:x1]
-        tw = max(1, round((x1 - x0) * scale))
-        th = max(1, round((y1 - y0) * scale))
+        cell_scale = scale
+        if sheet.fit_each:
+            cell_scale = min((fw - 2) / (x1 - x0), (fh - 2) / (y1 - y0))
+        tw = max(1, round((x1 - x0) * cell_scale))
+        th = max(1, round((y1 - y0) * cell_scale))
         # Keep the sprite inside the frame (leave 1px for the outline).
         fit = min(1.0, (fw - 2) / tw, (fh - 2) / th)
         tw, th = max(1, int(tw * fit)), max(1, int(th * fit))
@@ -222,12 +255,12 @@ def process_sheet(sheet: Sheet, raw: Path, out_dir: Path) -> dict | None:
         # Anchor: bottom of frame; horizontally keep the offset from the grid
         # cell's centre so wide poses (aiming, throwing) don't jitter.
         cell_cx = (cell % sheet.cols + 0.5) * cell_w
-        offset = ((x0 + x1) / 2 - cell_cx) * scale * fit
+        offset = 0.0 if sheet.fit_each else ((x0 + x1) / 2 - cell_cx) * scale * fit
         if sheet.flip:
             offset = -offset
         px = int(round(fw / 2 + offset - tw / 2))
         px = max(1, min(fw - tw - 1, px))
-        py = fh - th - 1
+        py = (fh - th) // 2 if sheet.anchor == 'center' else fh - th - 1
         frame = np.zeros((fh, fw, 4), dtype=np.uint8)
         frame[py:py + th, px:px + tw] = small
         if sheet.outline:
@@ -305,6 +338,35 @@ def process_background(src_name: str, out_name: str, raw: Path, out_dir: Path) -
     return {'frame': list(BG_SIZE), 'frames': 1}
 
 
+def process_illustration(src_name: str, out_name: str, raw: Path, out_dir: Path) -> dict | None:
+    src = raw / src_name
+    if not src.exists():
+        return None
+    img = Image.open(src).convert('RGB')
+    # Crop to 16:9 (some arrive 1672x941) before scaling to the view size.
+    w, h = img.size
+    target_h = round(w * 9 / 16)
+    if target_h < h:
+        top = (h - target_h) // 2
+        img = img.crop((0, top, w, top + target_h))
+    img.resize(BG_SIZE, Image.Resampling.BOX).save(out_dir / out_name, quality=88, optimize=True)
+    return {'frame': list(BG_SIZE), 'frames': 1}
+
+
+def process_logo(raw: Path, out_dir: Path) -> dict | None:
+    src_name, out_name, width = LOGO
+    src = raw / src_name
+    if not src.exists():
+        return None
+    img = load_rgba(src)
+    ys, xs = np.nonzero(img[..., 3] > 128)
+    crop = img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    height = round(crop.shape[0] * width / crop.shape[1])
+    small = quantize(downscale(crop, (width, height)), 64)
+    Image.fromarray(small).save(out_dir / out_name, optimize=True)
+    return {'frame': [width, height], 'frames': 1}
+
+
 def preview(out_dir: Path, names: list[str], dest: Path) -> None:
     """Contact sheet at 3x on a mid-grey background, for eyeballing results."""
     images = [Image.open(out_dir / n) for n in names]
@@ -341,6 +403,13 @@ def main() -> None:
         info = process_background(src_name, out_name, raw, out_dir)
         if info:
             manifest[out_name] = info
+    for src_name, out_name in ILLUSTRATIONS.items():
+        info = process_illustration(src_name, out_name, raw, out_dir)
+        if info:
+            manifest[out_name] = info
+    info = process_logo(raw, out_dir)
+    if info:
+        manifest[LOGO[1]] = info
     info = process_portraits(raw, out_dir)
     if info:
         manifest[PORTRAITS[1]] = info
@@ -352,7 +421,8 @@ def main() -> None:
         dest = Path(args.preview)
         dest.mkdir(parents=True, exist_ok=True)
         for name in manifest:
-            preview(out_dir, [name], dest / f'preview-{name}')
+            if name.endswith('.png'):
+                preview(out_dir, [name], dest / f'preview-{name}')
 
 
 if __name__ == '__main__':
