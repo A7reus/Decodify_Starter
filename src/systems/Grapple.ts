@@ -11,9 +11,9 @@ const MIN_ROPE = 70;
 const MAX_ROPE = 200;
 /** Pendulum gravity, px/s². A bit stronger than real gravity feels snappier. */
 const SWING_GRAVITY = 1300;
-/** Holding left/right pumps the swing, rad/s². */
-const PUMP = 3.2;
-const DAMPING = 0.4;
+/** Holding the direction you are swinging in pumps the swing, rad/s². */
+const PUMP = 5;
+const DAMPING = 0.12;
 const RELEASE_JUMP = 260;
 
 /**
@@ -112,7 +112,9 @@ export class Grapple {
     const dt = Math.min(delta, 40) / 1000;
 
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    let alpha = (-SWING_GRAVITY / this.length) * Math.sin(this.angle) + dir * PUMP;
+    let alpha = (-SWING_GRAVITY / this.length) * Math.sin(this.angle);
+    // Push along the motion (like a kid on a swing), or start from rest.
+    if (dir !== 0 && (Math.sign(this.omega) === dir || Math.abs(this.omega) < 0.3)) alpha += dir * PUMP;
     alpha -= this.omega * DAMPING;
     this.omega += alpha * dt;
     // Bumping a wall kills the swing instead of tunnelling through it.
