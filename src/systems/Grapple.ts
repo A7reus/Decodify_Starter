@@ -65,7 +65,7 @@ export class Grapple {
     const player = this.player;
     const target = this.active || player.dead ? undefined : this.target();
     const canHook = this.learned();
-    for (const point of this.points) point.setHighlight(canHook && point === target);
+    for (const point of this.points) point.setHighlight(canHook && point === target, canHook);
 
     const pressed = input.consumeGrapple();
     if (!this.active) {
