@@ -161,6 +161,9 @@ export class GameScene extends Phaser.Scene {
     this.player = createPlayer(this, spawn.x, spawn.y);
     this.respawnPoint = { ...spawn };
     this.grapple = new Grapple(this, this.player, this.grapplePoints, () => this.hasAbility('grapple'));
+    this.player.canAirJump = () => this.hasAbility('doublejump');
+    // Double jump: a puff of feather-light wind under his feet.
+    this.player.on('airjump', () => this.flashFx(this.player.x, this.player.body.bottom - 4, FX.wind, 0.9));
     this.lastSafe = { ...spawn };
 
     this.shieldAura = (
