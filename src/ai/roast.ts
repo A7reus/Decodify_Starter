@@ -27,6 +27,7 @@ const PERSONAS: Record<Roaster, string> = {
 const RULES = [
   'The player is the Nerd, a scrawny hero with a crossbow on his way to rescue his girlfriend Pookie.',
   'Roast the player using ONLY the facts given. Do not invent numbers, items or events.',
+  'Quote every number exactly as written in the facts. Never do arithmetic with them.',
   'Playful and cutting, PG-13: no slurs, no profanity, nothing about real people.',
   'Plain text: no emojis, no quotation marks, no speaker names, no lists.',
 ].join('\n');
