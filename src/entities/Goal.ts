@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { ART, DOOR_FRAME } from '@/content/art';
+import { pickLook } from '@/content/look';
 import { PH } from '@/core/placeholders';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -11,7 +13,9 @@ export class Goal extends Phaser.Physics.Arcade.Image {
   declare body: Phaser.Physics.Arcade.StaticBody;
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, PH.door);
+    // Each theme has its own drawn doorway; unknown themes use the dungeon door.
+    const look = pickLook(scene, ART.doors, DOOR_FRAME[scene.levelDef?.theme ?? ''] ?? 0, PH.door);
+    super(scene, x, y, look.key, look.frame);
     this.setOrigin(0.5, 1);
     this.y = y + GAME.TILE_SIZE / 2;
     this.setDepth(DEPTH.items);
@@ -19,7 +23,7 @@ export class Goal extends Phaser.Physics.Arcade.Image {
     scene.physics.add.existing(this, true);
 
     this.body.setSize(24, 80);
-    this.body.setOffset(8, 16);
+    this.body.setOffset((this.width - 24) / 2, 16);
   }
 
   sealed = false;
