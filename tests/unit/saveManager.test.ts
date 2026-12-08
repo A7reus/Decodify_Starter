@@ -111,4 +111,23 @@ describe('SaveManager karma', () => {
     storage.setItem('decodify.save.v1', JSON.stringify({ version: 1, unlocked: ['1'], best: {}, abilities: ['grapple', 7, null] }));
     expect(new SaveManager(storage).snapshot.abilities).toEqual(['grapple']);
   });
+
+  it('keeps a wallet that cannot go negative', () => {
+    const save = new SaveManager(memoryStorage());
+    save.addGold(30);
+    expect(save.spendGold(50)).toBe(false);
+    expect(save.spendGold(20)).toBe(true);
+    expect(save.wallet).toBe(10);
+  });
+
+  it('reveals newly bought artifacts once', () => {
+    const storage = memoryStorage();
+    const save = new SaveManager(storage);
+    save.addArtifact({ id: 'fang', cursed: true, revealed: false });
+    save.addArtifact({ id: 'fang', cursed: false, revealed: false });
+    expect(save.artifacts).toHaveLength(1);
+    expect(save.revealArtifacts()).toEqual([{ id: 'fang', cursed: true, revealed: true }]);
+    expect(save.revealArtifacts()).toEqual([]);
+    expect(new SaveManager(storage).artifacts[0]?.revealed).toBe(true);
+  });
 });
