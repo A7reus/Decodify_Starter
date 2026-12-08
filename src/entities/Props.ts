@@ -111,7 +111,7 @@ export class Chest extends FloorProp implements Touchable {
     if (this.opened) return;
     this.opened = true;
     if (hasObjects(scene)) this.setFrame(OBJECT.chestOpen);
-    sfx.play('potion');
+    sfx.play('coin');
     gameState.addCoin(this.coins);
     scene.flashFx(this.x, this.y - 30, FX.burst, 1.8);
     scene.popNumber(this.x, this.y - 50, `+${this.coins}`, '#ffd166');
@@ -269,7 +269,8 @@ export class Collectible extends Phaser.Physics.Arcade.Sprite implements Touchab
     scene.tweens.killTweensOf(this);
     scene.tweens.add({ targets: this, y: this.y - 24, alpha: 0, scale: 1.8, duration: 260, onComplete: () => this.destroy() });
     scene.flashFx(this.x, this.y, FX.burst, 1.5);
-    sfx.play('potion');
+    // Hearts and coin sacks are small finds; keys and secrets get the fanfare.
+    sfx.play(this.kind === 'heart' || this.kind === 'sack' ? 'potion' : 'relic');
     if (this.kind === 'heart') {
       const healed = gameState.heal(1);
       scene.popNumber(this.x, this.y - 20, healed > 0 ? '+1 ♥' : '+50', healed > 0 ? '#ff6b81' : '#ffd166');

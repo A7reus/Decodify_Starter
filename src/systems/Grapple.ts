@@ -164,6 +164,7 @@ export class Grapple {
   /** Let go, flinging the Nerd along the swing. A jump release adds lift. */
   release(jump: boolean): void {
     if (!this.anchor) return;
+    sfx.play('unhook');
     const player = this.player;
     const speed = this.omega * this.length;
     const vx = Math.cos(this.angle) * speed;

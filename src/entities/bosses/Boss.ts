@@ -4,6 +4,7 @@ import { bus } from '@/core/EventBus';
 import { Enemy } from '@/entities/Enemy';
 import { sfx } from '@/systems/Sfx';
 import type { GameScene } from '@/scenes/GameScene';
+import { music, type TrackName } from '@/systems/Music';
 
 export interface BossOptions {
   name: string;
@@ -17,6 +18,8 @@ export interface BossOptions {
   nativeFacing: 1 | -1;
   /** Tile column where the arena starts: crossing it starts the fight. */
   arenaLeft: number;
+  /** Battle music (default: the generals' boss theme). */
+  music?: TrackName;
 }
 
 /**
@@ -95,6 +98,7 @@ export abstract class Boss extends Enemy {
     bus.emit('boss:changed', { name: this.bossName, hp: this.hp, maxHp: this.maxHp });
     scene.cameras.main.shake(200, 0.004);
     sfx.play('roar');
+    music.play(this.options.music ?? 'boss');
   }
 
   /** Show a frame for `ms`, overriding the idle loop. */
@@ -148,6 +152,8 @@ export abstract class Boss extends Enemy {
     scene.burst(this.x, this.y, 0xffe48a, 30);
     this.scene.tweens.add({ targets: this, alpha: 0.85, duration: 600 });
     this.onDefeated();
+    // Back to the stage's theme once the dust settles.
+    scene.time.delayedCall(2500, () => scene.playStageMusic());
   }
 }
 
