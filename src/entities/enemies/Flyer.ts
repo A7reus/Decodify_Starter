@@ -1,17 +1,18 @@
-import { ART, ENEMY_FRAMES } from '@/content/art';
+import { ART, ENEMY_FRAMES, FX } from '@/content/art';
 import { ensureLoop } from '@/core/anim';
 import { PH } from '@/core/placeholders';
 import { Enemy } from '@/entities/Enemy';
 import { Shot } from '@/entities/Shot';
 import type { GameScene } from '@/scenes/GameScene';
 
-export type FlyerMode = 'swoop' | 'dive' | 'caster';
+export type FlyerMode = 'swoop' | 'dive' | 'caster' | 'frost';
 
 /**
  * Airborne enemies. They ignore gravity and drift around a home point.
  *  - swoop  (bat):   hovers, swoops at the player when close, flies back.
  *  - dive   (gull):  patrols side to side, dives when the player is below.
  *  - caster (imp):   hovers at range and lobs fireballs, telegraphed by a flash.
+ *  - frost  (wisp):  a caster that throws slower, harder-hitting ice shards.
  */
 export class Flyer extends Enemy {
   private readonly homeX: number;
@@ -26,22 +27,29 @@ export class Flyer extends Enemy {
   private readonly flapAnim: string;
 
   constructor(scene: GameScene, x: number, y: number, mode: FlyerMode) {
-    const artKey = mode === 'swoop' ? ART.bat : mode === 'dive' ? ART.gull : ART.emberImp;
+    const artKey = { swoop: ART.bat, dive: ART.gull, caster: ART.emberImp, frost: ART.wisp }[mode];
     const drawn = !!artKey && scene.textures.exists(artKey);
-    const texture = drawn && artKey ? artKey : mode === 'swoop' ? PH.bat : mode === 'dive' ? PH.gull : PH.emberImp;
+    const texture = drawn && artKey ? artKey : { swoop: PH.bat, dive: PH.gull, caster: PH.emberImp, frost: PH.emberImp }[mode];
     super(scene, x, y, texture, 0);
     this.drawn = drawn;
     this.mode = mode;
     this.fallOnDeath = true;
     this.homeX = x;
     this.homeY = y;
-    this.hp = mode === 'caster' ? 2 : 1;
-    this.points = mode === 'caster' ? 200 : 120;
+    const casts = mode === 'caster' || mode === 'frost';
+    this.hp = casts ? 2 : 1;
+    this.points = casts ? 200 : 120;
+    if (mode === 'frost' && !drawn) this.setTint(0x9fd8ff);
     this.body.setAllowGravity(false);
     if (drawn) {
       // 64px sheets: the creature is drawn in the bottom half of the frame.
-      this.body.setSize(30, 20);
-      this.body.setOffset(17, 38);
+      if (mode === 'frost') {
+        this.body.setSize(24, 26);
+        this.body.setOffset(20, 34);
+      } else {
+        this.body.setSize(30, 20);
+        this.body.setOffset(17, 38);
+      }
       this.deadFrame = ENEMY_FRAMES.defeated;
       this.flapAnim = ensureLoop(scene, texture, 7, [...ENEMY_FRAMES.walk]);
     } else {
@@ -62,12 +70,17 @@ export class Flyer extends Enemy {
     const dy = player ? player.y - this.y : 0;
     this.setFlipX(dx < 0);
 
-    if (this.mode === 'caster') {
+    if (this.mode === 'caster' || this.mode === 'frost') {
       this.body.setVelocity(Math.cos(this.phase) * 30, Math.sin(this.phase * 1.3) * 26 + (this.homeY - this.y));
       if (!hidden && player && Math.hypot(dx, dy) < 380 && time >= this.nextShotAt) {
-        this.nextShotAt = time + 2400;
-        this.setTintFill(0xffd24a); // telegraph
-        scene.time.delayedCall(90, () => this.active && this.alive && this.clearTint());
+        const frost = this.mode === 'frost';
+        this.nextShotAt = time + (frost ? 2800 : 2400);
+        this.setTintFill(frost ? 0xcff4ff : 0xffd24a); // telegraph
+        scene.time.delayedCall(90, () => {
+          if (!this.active || !this.alive) return;
+          this.clearTint();
+          if (frost && !this.drawn) this.setTint(0x9fd8ff);
+        });
         if (this.drawn) {
           // Staff forward, fireball forming.
           this.anims.stop();
@@ -77,7 +90,13 @@ export class Flyer extends Enemy {
           if (!this.active || !this.alive) return;
           if (this.drawn) this.play(this.flapAnim);
           const len = Math.max(1, Math.hypot(dx, dy));
-          new Shot(scene, this.x, this.y, (dx / len) * 190, (dy / len) * 190);
+          if (frost) {
+            const look = scene.textures.exists(ART.fx) ? { texture: ART.fx, frame: FX.ice } : {};
+            const shard = new Shot(scene, this.x, this.y, (dx / len) * 150, (dy / len) * 150, { ...look });
+            shard.setRotation(Math.atan2(dy, dx) - (shard.flipX ? Math.PI : 0));
+          } else {
+            new Shot(scene, this.x, this.y, (dx / len) * 190, (dy / len) * 190);
+          }
         });
       }
       return;
