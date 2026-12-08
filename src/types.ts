@@ -83,7 +83,11 @@ export interface GameEvents {
 export interface RunResult {
   outcome: 'complete' | 'gameover';
   levelId: string;
+  /** Coins collected in this level. */
   coins: number;
+  /** Score earned in this level. */
   score: number;
+  /** Score across the whole run so far. */
+  runScore: number;
   lives: number;
 }

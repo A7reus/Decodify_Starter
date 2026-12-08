@@ -113,7 +113,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private refreshStats(): void {
-    this.coinsText.setText(`${gameState.coins}`);
+    this.coinsText.setText(`${gameState.levelCoins}`);
     this.scoreText.setText(`SCORE ${gameState.score}`);
     const filled = '♥'.repeat(gameState.lives);
     const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));

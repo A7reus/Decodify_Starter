@@ -103,7 +103,7 @@ export class GameScene extends Phaser.Scene {
       name: def.name,
       hint: def.hint,
       lives: gameState.lives,
-      coins: gameState.coins,
+      coins: gameState.levelCoins,
       score: gameState.score,
     });
 
@@ -259,7 +259,7 @@ export class GameScene extends Phaser.Scene {
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
-      score: gameState.score,
+      score: gameState.levelScore,
     });
 
     const next = nextLevel(this.levelDef.id);
@@ -268,7 +268,7 @@ export class GameScene extends Phaser.Scene {
     bus.emit('level:complete', {
       levelId: this.levelDef.id,
       coins: gameState.levelCoins,
-      score: gameState.score,
+      score: gameState.levelScore,
       lives: gameState.lives,
     });
 
@@ -285,8 +285,9 @@ export class GameScene extends Phaser.Scene {
     const result: RunResult = {
       outcome,
       levelId: this.levelDef.id,
-      coins: gameState.coins,
-      score: gameState.score,
+      coins: gameState.levelCoins,
+      score: gameState.levelScore,
+      runScore: gameState.score,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
     };
 
