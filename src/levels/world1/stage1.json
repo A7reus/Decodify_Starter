@@ -34,6 +34,76 @@
   ],
   "objects": [
     {
+      "type": "sign",
+      "x": 6,
+      "y": 14,
+      "lines": [
+        "Shoot crates with J. Some hide things."
+      ]
+    },
+    {
+      "type": "decor",
+      "kind": "celldoor",
+      "x": 3,
+      "y": 14
+    },
+    {
+      "type": "decor",
+      "kind": "banner",
+      "x": 33,
+      "y": 14
+    },
+    {
+      "type": "crate",
+      "x": 19,
+      "y": 14,
+      "drop": "coins"
+    },
+    {
+      "type": "crate",
+      "x": 45,
+      "y": 14,
+      "drop": "key"
+    },
+    {
+      "type": "gate",
+      "x": 58,
+      "y": 14,
+      "locked": true
+    },
+    {
+      "type": "secret",
+      "kind": "scrunchie",
+      "x": 51,
+      "y": 7
+    },
+    {
+      "type": "chest",
+      "x": 88,
+      "y": 8,
+      "coins": 8
+    },
+    {
+      "type": "lever",
+      "x": 94,
+      "y": 8,
+      "target": "exit"
+    },
+    {
+      "type": "gate",
+      "x": 97,
+      "y": 14,
+      "id": "exit"
+    },
+    {
+      "type": "sign",
+      "x": 80,
+      "y": 14,
+      "lines": [
+        "The exit gate is wired to a lever up on the ledge. Pull it, or shoot it."
+      ]
+    },
+    {
       "type": "npc.gus",
       "x": 9,
       "y": 14,

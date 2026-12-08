@@ -60,15 +60,16 @@ export class ResultScene extends Phaser.Scene {
       `Run score         ${data.runScore}`,
       `Falls             ${data.deaths}`,
       `Innocents harmed  ${data.citizensKilled}`,
+      ...(data.secretsTotal ? [`Secrets found     ${data.secrets ?? 0} / ${data.secretsTotal}`] : []),
     ];
 
     this.add
       .text(GAME.WIDTH / 2, 186, lines.join('\n'), {
         fontFamily: GAME.MONO,
-        fontSize: '18px',
+        fontSize: '16px',
         color: '#eadcf5',
         align: 'left',
-        lineSpacing: 6,
+        lineSpacing: 3,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);

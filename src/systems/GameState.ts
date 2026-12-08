@@ -34,6 +34,10 @@ export class GameState {
   citizensKilled = 0;
   potions = noPotions();
   currentLevelId = '';
+  /** Keys carried in this stage (they open locked gates). */
+  keys = 0;
+  /** Secret collectibles found in this stage. */
+  secrets = 0;
 
   /** Run totals when the current level was first entered. */
   private atLevelStart: LevelSnapshot = { coins: 0, score: 0, potions: noPotions() };
@@ -74,11 +78,13 @@ export class GameState {
     this.hp = this.maxHp;
     this.deaths = 0;
     this.citizensKilled = 0;
+    this.keys = 0;
+    this.secrets = 0;
   }
 
-  addCoin(): void {
-    this.coins += 1;
-    this.addScore(10);
+  addCoin(amount = 1): void {
+    this.coins += amount;
+    this.addScore(10 * amount);
     bus.emit('coins:changed', { coins: this.coins });
   }
 
@@ -120,6 +126,22 @@ export class GameState {
     this.potions[kind] -= 1;
     bus.emit('potions:changed', { ...this.potions });
     return true;
+  }
+
+  addKey(): void {
+    this.keys += 1;
+  }
+
+  /** Spend a key on a locked gate. False when there is none. */
+  useKey(): boolean {
+    if (this.keys <= 0) return false;
+    this.keys -= 1;
+    return true;
+  }
+
+  findSecret(): void {
+    this.secrets += 1;
+    this.addScore(500);
   }
 
   killCitizen(): void {

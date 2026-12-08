@@ -34,6 +34,53 @@
   ],
   "objects": [
     {
+      "type": "decor",
+      "kind": "shopsign",
+      "x": 6,
+      "y": 14
+    },
+    {
+      "type": "crate",
+      "x": 29,
+      "y": 14,
+      "drop": "coins"
+    },
+    {
+      "type": "crate",
+      "x": 36,
+      "y": 14
+    },
+    {
+      "type": "crate",
+      "x": 36,
+      "y": 13
+    },
+    {
+      "type": "secret",
+      "kind": "scroll",
+      "x": 63,
+      "y": 4,
+      "text": "Lore: Bilgefang once lost a duel to a seagull. He has hated gulls, and everyone else, ever since."
+    },
+    {
+      "type": "chest",
+      "x": 98,
+      "y": 14,
+      "coins": 10,
+      "potion": "shield"
+    },
+    {
+      "type": "sack",
+      "x": 82,
+      "y": 9
+    },
+    {
+      "type": "crate",
+      "x": 110,
+      "y": 14,
+      "drop": "health"
+    },
+    {
       "type": "npc.mog",
       "x": 8,
       "y": 14,

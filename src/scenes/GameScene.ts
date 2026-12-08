@@ -17,6 +17,7 @@ import type { GrapplePoint } from '@/entities/GrapplePoint';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Pickup } from '@/entities/Pickup';
+import { Crate, Gate, Lever, type Touchable } from '@/entities/Props';
 import { PLAYER_ANIM, type Player } from '@/entities/Player';
 import type { Shot } from '@/entities/Shot';
 import type { Spring } from '@/entities/Spring';
@@ -42,6 +43,10 @@ export interface WorldGroups {
   citizens: Phaser.Physics.Arcade.Group;
   pickups: Phaser.Physics.Arcade.Group;
   checkpoints: Phaser.Physics.Arcade.StaticGroup;
+  /** Solid props: crates and gates. */
+  blockers: Phaser.Physics.Arcade.StaticGroup;
+  /** Touchable props: chests, levers, plates, keys and secrets. */
+  props: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -138,6 +143,8 @@ export class GameScene extends Phaser.Scene {
       citizens: this.physics.add.group(),
       pickups: this.physics.add.group({ allowGravity: false }),
       checkpoints: this.physics.add.staticGroup(),
+      blockers: this.physics.add.staticGroup(),
+      props: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
@@ -230,15 +237,34 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, solids);
     this.physics.add.collider(this.player, oneways);
     this.physics.add.collider(this.player, g.platforms);
+    this.physics.add.collider(this.player, g.blockers, (_p, object) => {
+      if (object instanceof Gate) object.bump();
+    });
 
     for (const walkers of [g.enemies, g.citizens]) {
       this.physics.add.collider(walkers, solids);
       this.physics.add.collider(walkers, oneways);
       this.physics.add.collider(walkers, g.platforms);
+      this.physics.add.collider(walkers, g.blockers);
     }
     this.physics.add.collider(g.enemies, g.enemies);
 
     this.physics.add.collider(g.bolts, solids, (bolt) => this.boltSpark(bolt as Bolt));
+    this.physics.add.collider(g.bolts, g.blockers, (bolt, object) => {
+      const b = bolt as Bolt;
+      if (b.spent) return;
+      if (object instanceof Crate) {
+        b.consume();
+        object.shot(this);
+      } else this.boltSpark(b);
+    });
+    this.physics.add.overlap(g.bolts, g.props, (bolt, object) => {
+      const b = bolt as Bolt;
+      if (b.spent || !(object instanceof Lever)) return;
+      b.consume();
+      object.shot(this);
+    });
+    this.physics.add.collider(g.enemyShots, g.blockers, (shot) => (shot as Shot).pop());
     this.physics.add.overlap(g.bolts, g.enemies, (bolt, enemy) => this.boltHitsEnemy(bolt as Bolt, enemy as Enemy));
     this.physics.add.overlap(g.bolts, g.citizens, (bolt, citizen) => {
       const b = bolt as Bolt;
@@ -262,6 +288,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, g.hazards, () => this.hazardHit());
     this.physics.add.overlap(this.player, g.springs, (_p, object) => this.handleSpring(object as Spring));
     this.physics.add.overlap(this.player, g.npcs, (_p, object) => (object as Npc).talk(this.time.now));
+    this.physics.add.overlap(this.player, g.props, (_p, object) => (object as unknown as Touchable).touch(this));
     this.physics.add.overlap(this.player, g.checkpoints, (_p, object) => this.handleCheckpoint(object as Checkpoint));
 
     if (this.level.goal) {
@@ -570,6 +597,8 @@ export class GameScene extends Phaser.Scene {
       deaths: gameState.deaths,
       citizensKilled: gameState.citizensKilled,
       timeSec: Math.round((this.time.now - this.startedAt) / 1000),
+      secrets: gameState.secrets,
+      secretsTotal: (this.levelDef.objects ?? []).filter((o) => o.type === 'secret').length,
     };
 
     this.scene.stop(SCENES.HUD);
@@ -616,6 +645,19 @@ export class GameScene extends Phaser.Scene {
     };
     bus.emit('toast', { text: names[ability] ?? 'The way is open.' });
     bus.emit('boss:changed', { name: '', hp: 0, maxHp: 0 });
+  }
+
+  /** Open every gate wired to this id (levers and pressure plates call this). */
+  openGates(id: string): void {
+    let opened = false;
+    for (const child of this.groups.blockers.getChildren()) {
+      if (child instanceof Gate && child.gateId === id && !child.isOpen) {
+        child.open();
+        opened = true;
+        this.cameras.main.shake(120, 0.003);
+      }
+    }
+    if (opened) bus.emit('toast', { text: 'Somewhere, a gate creaks open.' });
   }
 
   /** Little damage number that floats up from a hit. */

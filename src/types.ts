@@ -115,4 +115,7 @@ export interface RunResult {
   citizensKilled: number;
   /** Seconds taken. */
   timeSec: number;
+  /** Secret collectibles found / hidden in this level. */
+  secrets?: number;
+  secretsTotal?: number;
 }
