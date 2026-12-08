@@ -10,6 +10,8 @@ import { Citizen, type CitizenVariant } from '@/entities/Citizen';
 import { Flyer } from '@/entities/enemies/Flyer';
 import { DECKHAND, HELLGUARD, IMP_JAILER, Patroller } from '@/entities/enemies/Patroller';
 import { Pickup } from '@/entities/Pickup';
+import { Bilgefang } from '@/entities/bosses/Bilgefang';
+import { Chad } from '@/entities/bosses/Chad';
 import { POTION_KINDS } from '@/systems/GameState';
 
 /**
@@ -65,6 +67,15 @@ registerEntity('citizen', (scene, spec) => {
   const variant = Number(spec.variant ?? 0);
   return new Citizen(scene, spec.x, spec.y, (variant === 1 || variant === 2 ? variant : 0) as CitizenVariant);
 });
+
+/**
+ * Bosses. `arenaLeft` is the tile column where the fight starts (a wall rises
+ * one tile behind it); Chad also needs `arenaRight` to keep his flight inside.
+ */
+registerEntity('boss.bilgefang', (scene, spec) => new Bilgefang(scene, spec.x, spec.y, Number(spec.arenaLeft ?? 0)));
+registerEntity('boss.chad', (scene, spec) =>
+  new Chad(scene, spec.x, spec.y, Number(spec.arenaLeft ?? 0), Number(spec.arenaRight ?? 0)),
+);
 
 registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 
