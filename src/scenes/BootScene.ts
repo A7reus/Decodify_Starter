@@ -172,7 +172,8 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private play(): void {
-    this.scene.start(SCENES.LEVEL_SELECT);
+    // First visit: tell the story before the stage select.
+    this.scene.start(save.introSeen ? SCENES.LEVEL_SELECT : SCENES.STORY);
   }
 
   private resetProgress(): void {
