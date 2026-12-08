@@ -26,7 +26,7 @@ export class Flyer extends Enemy {
   private readonly flapAnim: string;
 
   constructor(scene: GameScene, x: number, y: number, mode: FlyerMode) {
-    const artKey = mode === 'swoop' ? ART.bat : mode === 'dive' ? ART.gull : undefined;
+    const artKey = mode === 'swoop' ? ART.bat : mode === 'dive' ? ART.gull : ART.emberImp;
     const drawn = !!artKey && scene.textures.exists(artKey);
     const texture = drawn && artKey ? artKey : mode === 'swoop' ? PH.bat : mode === 'dive' ? PH.gull : PH.emberImp;
     super(scene, x, y, texture, 0);
@@ -66,9 +66,15 @@ export class Flyer extends Enemy {
       if (!hidden && player && Math.hypot(dx, dy) < 380 && time >= this.nextShotAt) {
         this.nextShotAt = time + 2400;
         this.setTintFill(0xffd24a); // telegraph
+        scene.time.delayedCall(90, () => this.active && this.alive && this.clearTint());
+        if (this.drawn) {
+          // Staff forward, fireball forming.
+          this.anims.stop();
+          this.setFrame(ENEMY_FRAMES.attack);
+        }
         scene.time.delayedCall(350, () => {
           if (!this.active || !this.alive) return;
-          this.clearTint();
+          if (this.drawn) this.play(this.flapAnim);
           const len = Math.max(1, Math.hypot(dx, dy));
           new Shot(scene, this.x, this.y, (dx / len) * 190, (dy / len) * 190);
         });
