@@ -203,6 +203,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
    * own upward velocity, and return `true` when you have handled the press.
    * See docs/CHALLENGES.md, challenge 8.
    */
+  /** Give back the air jump (after leaping off a grapple ring). */
+  refreshAirJumps(): void {
+    this.airJumps = 1;
+  }
+
   protected tryAirJump(): boolean {
     if (this.airJumps <= 0 || !this.canAirJump()) return false;
     this.airJumps -= 1;
