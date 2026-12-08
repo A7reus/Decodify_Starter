@@ -4,6 +4,7 @@ import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
+import { createPlaceholderTextures } from '@/core/placeholders';
 import { createGameTextures } from '@/core/textures';
 import { loadGameArt } from '@/content/art';
 import { PLAYER_SPEC } from '@/content/player';
@@ -23,6 +24,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     loadTuningOverrides();
     createGameTextures(this);
+    createPlaceholderTextures(this);
     this.scene.start(SCENES.PRELOAD);
   }
 }
