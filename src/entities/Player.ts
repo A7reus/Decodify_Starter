@@ -49,7 +49,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setDepth(DEPTH.player);
     this.body.setSize(spec.body.width, spec.body.height);
     this.body.setOffset(spec.body.offsetX, spec.body.offsetY);
-    this.body.setCollideWorldBounds(false);
+    // Left/right edges are walls; the bottom stays open so pits still kill
+    // (see LevelManager.build for which world edges collide).
+    this.body.setCollideWorldBounds(true);
     this.play(PLAYER_ANIM.idle);
   }
 
