@@ -4,33 +4,57 @@ import { bus } from '@/core/EventBus';
  * Run state that must survive a scene restart: lives, coins, score.
  *
  * Kept as a module singleton on purpose — restarting the GameScene (death,
- * retry) should not wipe the run.
+ * retry) should not wipe the run. Coins and score earned during a failed
+ * attempt are rolled back, though: the level's coins respawn on restart, so
+ * keeping them would let a player farm points with R.
  */
-class GameState {
+export class GameState {
   lives = 3;
-  /** Coins collected across the whole run (shown in the HUD). */
+  /** Coins collected across the whole run. */
   coins = 0;
   score = 0;
-  /** Coins collected in the current level (saved as the level best). */
-  levelCoins = 0;
   currentLevelId = '';
+
+  /** Run totals when the current level was first entered. */
+  private coinsAtLevelStart = 0;
+  private scoreAtLevelStart = 0;
+
+  /** Coins collected in the current level attempt. */
+  get levelCoins(): number {
+    return this.coins - this.coinsAtLevelStart;
+  }
+
+  /** Score earned in the current level attempt. */
+  get levelScore(): number {
+    return this.score - this.scoreAtLevelStart;
+  }
 
   startRun(levelId: string): void {
     this.lives = 3;
     this.coins = 0;
     this.score = 0;
+    this.currentLevelId = '';
     this.startLevel(levelId);
   }
 
-  /** Entering a new level keeps lives/score, resets per-level counters. */
+  /**
+   * Begin an attempt at a level. Entering a different level keeps the run's
+   * totals; re-entering the same level (death, R, pause → restart) rolls coins
+   * and score back to what they were when the level was first entered.
+   */
   startLevel(levelId: string): void {
-    this.currentLevelId = levelId;
-    this.levelCoins = 0;
+    if (levelId === this.currentLevelId) {
+      this.coins = this.coinsAtLevelStart;
+      this.score = this.scoreAtLevelStart;
+    } else {
+      this.currentLevelId = levelId;
+      this.coinsAtLevelStart = this.coins;
+      this.scoreAtLevelStart = this.score;
+    }
   }
 
   addCoin(): void {
     this.coins += 1;
-    this.levelCoins += 1;
     this.addScore(10);
     bus.emit('coins:changed', { coins: this.coins });
   }
@@ -51,7 +75,8 @@ class GameState {
     this.lives = 3;
     this.coins = 0;
     this.score = 0;
-    this.levelCoins = 0;
+    this.coinsAtLevelStart = 0;
+    this.scoreAtLevelStart = 0;
     this.currentLevelId = '';
   }
 }

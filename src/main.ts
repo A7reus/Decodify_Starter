@@ -4,6 +4,7 @@ import '@/content';
 
 import { GAME } from '@/config/game';
 import { TUNING } from '@/config/physics';
+import { CAPTURED_KEY_CODES } from '@/systems/InputManager';
 import { BootScene, PreloadScene, TitleScene } from '@/scenes/BootScene';
 import { GameScene } from '@/scenes/GameScene';
 import { HudScene } from '@/scenes/HudScene';
@@ -22,6 +23,14 @@ const config: Phaser.Types.Core.GameConfig = {
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
+  },
+  input: {
+    keyboard: {
+      // Stop arrows/Space from scrolling the page. Phaser calls preventDefault
+      // *after* its own key handlers run; doing it earlier (in InputManager)
+      // made Phaser ignore these keys in every scene.
+      capture: CAPTURED_KEY_CODES,
+    },
   },
   physics: {
     default: 'arcade',

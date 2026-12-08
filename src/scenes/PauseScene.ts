@@ -14,6 +14,8 @@ export class PauseScene extends Phaser.Scene {
   create(data: { levelId?: string }): void {
     this.levelId = data.levelId ?? '1-1';
     input.clearTransient();
+    // The HUD is brought to the top when a level starts; draw over it.
+    this.scene.bringToTop();
 
     this.add
       .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.72)
@@ -56,6 +58,8 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private resume(): void {
+    // Drop any jump pressed while paused so it does not fire on resume.
+    input.clearTransient();
     this.scene.resume(SCENES.GAME);
     this.scene.stop();
   }

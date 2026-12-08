@@ -49,7 +49,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setDepth(DEPTH.player);
     this.body.setSize(spec.body.width, spec.body.height);
     this.body.setOffset(spec.body.offsetX, spec.body.offsetY);
-    this.body.setCollideWorldBounds(false);
+    // Left/right edges are walls; the bottom stays open so pits still kill
+    // (see LevelManager.build for which world edges collide).
+    this.body.setCollideWorldBounds(true);
     this.play(PLAYER_ANIM.idle);
   }
 
@@ -69,7 +71,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const onGround = this.body.blocked.down;
 
     // Terminal velocity is enforced here so the tuning panel can change it.
-    this.body.setMaxVelocity(TUNING.maxRun * 2.2, TUNING.maxFall);
+    // The Arcade cap is symmetric, so it must not clip upward launches
+    // (springs): cap high, then clamp only the falling direction.
+    const upCap = Math.max(TUNING.maxFall, TUNING.springVelocity, TUNING.jumpVelocity);
+    this.body.setMaxVelocity(TUNING.maxRun * 2.2, upCap);
+    if (this.body.velocity.y > TUNING.maxFall) this.body.setVelocityY(TUNING.maxFall);
 
     // --- coyote time + jump buffer -------------------------------------
     this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);
@@ -141,7 +147,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   springBounce(): void {
     this.body.setVelocityY(-TUNING.springVelocity);
-    this.jumpCutDone = false;
+    // A spring is a full launch: never let releasing jump cut it short.
+    this.jumpCutDone = true;
   }
 
   /**

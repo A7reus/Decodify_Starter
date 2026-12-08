@@ -81,6 +81,10 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    // The disarm timer dies with the scene, so never carry an armed reset
+    // into a new visit (one R would otherwise erase progress).
+    this.resetArmed = false;
+
     const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
 

@@ -103,7 +103,7 @@ export class GameScene extends Phaser.Scene {
       name: def.name,
       hint: def.hint,
       lives: gameState.lives,
-      coins: gameState.coins,
+      coins: gameState.levelCoins,
       score: gameState.score,
     });
 
@@ -181,7 +181,8 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      // Not while dying: the death/game-over transition owns what happens next.
+      if (!this.finished && !this.dying) this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -244,6 +245,8 @@ export class GameScene extends Phaser.Scene {
 
   private gameOver(): void {
     if (this.finished) return;
+    // Freeze input and block restart/pause until the result screen takes over.
+    this.dying = true;
     this.time.delayedCall(120, () => this.finishRun('gameover'));
   }
 
@@ -256,7 +259,7 @@ export class GameScene extends Phaser.Scene {
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
-      score: gameState.score,
+      score: gameState.levelScore,
     });
 
     const next = nextLevel(this.levelDef.id);
@@ -265,7 +268,7 @@ export class GameScene extends Phaser.Scene {
     bus.emit('level:complete', {
       levelId: this.levelDef.id,
       coins: gameState.levelCoins,
-      score: gameState.score,
+      score: gameState.levelScore,
       lives: gameState.lives,
     });
 
@@ -282,8 +285,9 @@ export class GameScene extends Phaser.Scene {
     const result: RunResult = {
       outcome,
       levelId: this.levelDef.id,
-      coins: gameState.coins,
-      score: gameState.score,
+      coins: gameState.levelCoins,
+      score: gameState.levelScore,
+      runScore: gameState.score,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
     };
 
@@ -291,7 +295,8 @@ export class GameScene extends Phaser.Scene {
     this.scene.start(SCENES.RESULT, result);
   }
 
-  private pauseGame(): void {
+  /** Pause entry point shared by the keyboard and the HUD pause button. */
+  pauseGame(): void {
     if (this.finished || this.dying) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });

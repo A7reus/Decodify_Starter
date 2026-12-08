@@ -56,6 +56,8 @@ export class LevelManager {
     this.spawnObjects();
 
     this.scene.physics.world.setBounds(0, 0, this.widthPx, this.heightPx);
+    // Side walls only: the top stays open for tall jumps, the bottom for pits.
+    this.scene.physics.world.setBoundsCollision(true, true, false, false);
   }
 
   /** Tile coordinates -> centre of that tile, in pixels. */
