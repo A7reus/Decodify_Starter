@@ -238,3 +238,67 @@ test('with the AI offline, the roasts fall back to the run log and nothing break
   const real = errors.filter((e) => !e.includes('Failed to load resource'));
   expect(real, real.join('\n')).toEqual([]);
 });
+
+test('the grapple hook works mid-air: zip to a ring, hang, jump off; and it bites enemies', async ({ page }) => {
+  // Headless runs in parallel can drop to a few frames a second (the game slows rather than
+  // skipping time), so the waits here are generous.
+  test.setTimeout(90_000);
+  const errors = collectErrors(page);
+  await boot(page);
+  // Stage 5 grants the grapple. Clear the enemies so nothing interrupts the ring part.
+  await page.evaluate(() => (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.start('Game', { levelId: '5' }));
+  await page.waitForTimeout(2500);
+  const ring = await page.evaluate(() => {
+    const scene = (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.getScene('Game');
+    const enemies = scene.groups.enemies.getChildren().filter((e: AnyGame) => !e.bossName);
+    (window as AnyGame).__enemies = enemies.map((e: AnyGame) => ({ e, x: e.x, y: e.y }));
+    enemies.forEach((e: AnyGame) => e.setActive(false).setVisible(false).body.enable = false);
+    const point = scene.grapplePoints.slice().sort((a: AnyGame, b: AnyGame) => a.x - b.x)[0];
+    // Airborne, below and to the left of the first ring, facing it.
+    scene.player.placeAt(point.x - 150, point.y + 150);
+    scene.player.body.setVelocity(0, 0);
+    return { x: point.x, y: point.y };
+  });
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK' })));
+  await page.waitForTimeout(100);
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyK' })));
+  const state = () =>
+    page.evaluate(() => {
+      const scene = (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.getScene('Game');
+      return { mode: scene.grapple.mode, x: scene.player.x, y: scene.player.y, vy: scene.player.body.velocity.y };
+    });
+  await expect.poll(async () => (await state()).mode, { timeout: 20_000 }).toBe('hang');
+  const hanging = await state();
+  expect(Math.abs(hanging.x - ring.x)).toBeLessThan(2);
+  expect(hanging.y).toBeGreaterThan(ring.y);
+  // Still hanging a moment later: no drift, no fall.
+  await page.waitForTimeout(400);
+  expect(await state()).toMatchObject({ mode: 'hang', x: hanging.x, y: hanging.y });
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })));
+  await expect.poll(async () => (await state()).mode, { timeout: 20_000 }).toBe('idle');
+  expect((await state()).y).toBeLessThan(hanging.y);
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })));
+
+  // The hook deals damage: back at the start, bring back an ember imp (hellguards block
+  // frontal hits with their shields) in front of the Nerd and throw at it.
+  const hp = await page.evaluate(() => {
+    const scene = (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.getScene('Game');
+    const imp = (window as AnyGame).__enemies.find((entry: AnyGame) => entry.e.label === 'an ember imp');
+    (window as AnyGame).__imp = imp.e;
+    const e = imp.e;
+    const start = scene.levelDef.playerStart;
+    scene.player.placeAt(start.x * 32 + 16, (start.y + 1) * 32);
+    scene.player.body.setVelocity(0, 0);
+    scene.player.facing = 1;
+    scene.player.setFlipX(false);
+    e.setActive(true).setVisible(true).body.enable = true;
+    e.body.reset(scene.player.x + 140, scene.player.y - 60);
+    return e.hp;
+  });
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK' })));
+  await expect
+    .poll(() => page.evaluate(() => { const e = (window as AnyGame).__imp; return e.alive ? e.hp : 0; }), { timeout: 20_000 })
+    .toBeLessThan(hp);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
