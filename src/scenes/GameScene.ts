@@ -295,7 +295,8 @@ export class GameScene extends Phaser.Scene {
     this.scene.start(SCENES.RESULT, result);
   }
 
-  private pauseGame(): void {
+  /** Pause entry point shared by the keyboard and the HUD pause button. */
+  pauseGame(): void {
     if (this.finished || this.dying) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });

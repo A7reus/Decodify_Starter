@@ -3,6 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
+import type { GameScene } from '@/scenes/GameScene';
 import { gameState } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
 
@@ -138,7 +139,7 @@ export class HudScene extends Phaser.Scene {
 
   private pauseGame(): void {
     if (this.scene.isPaused(SCENES.GAME)) return;
-    this.scene.pause(SCENES.GAME);
-    this.scene.launch(SCENES.PAUSE, { levelId: this.levelId });
+    // Go through the game scene so its finished/dying guards apply.
+    (this.scene.get(SCENES.GAME) as GameScene).pauseGame();
   }
 }
