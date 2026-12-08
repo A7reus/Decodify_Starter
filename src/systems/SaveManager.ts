@@ -1,4 +1,5 @@
 import { SAVE_KEY } from '@/config/game';
+import { artifactDef, type ArtifactId, type OwnedArtifact } from '@/content/artifacts';
 
 /** Minimal storage interface so the save system is testable in Node. */
 export interface StorageLike {
@@ -24,6 +25,10 @@ export interface SaveData {
   abilities?: string[];
   /** The story intro has been shown once. */
   introSeen?: boolean;
+  /** Gold carried between stages (spent in Mog's shop). */
+  wallet?: number;
+  /** Artifacts bought from Mog. */
+  artifacts?: OwnedArtifact[];
 }
 
 const DEFAULT_UNLOCKED = ['1'];
@@ -78,6 +83,10 @@ export class SaveManager {
       karma: raw.karma && typeof raw.karma === 'object' ? raw.karma : {},
       abilities: Array.isArray(raw.abilities) ? raw.abilities.filter((a) => typeof a === 'string') : [],
       introSeen: raw.introSeen === true,
+      wallet: Number.isFinite(raw.wallet) ? Math.max(0, Math.floor(raw.wallet as number)) : 0,
+      artifacts: Array.isArray(raw.artifacts)
+        ? raw.artifacts.filter((a): a is OwnedArtifact => !!a && typeof a === 'object' && !!artifactDef((a as OwnedArtifact).id))
+        : [],
     };
   }
 
@@ -98,6 +107,8 @@ export class SaveManager {
       karma: { ...this.data.karma },
       abilities: [...(this.data.abilities ?? [])],
       introSeen: this.data.introSeen === true,
+      wallet: this.data.wallet ?? 0,
+      artifacts: (this.data.artifacts ?? []).map((a) => ({ ...a })),
     };
   }
 
@@ -152,6 +163,52 @@ export class SaveManager {
     if (this.data.introSeen) return;
     this.data.introSeen = true;
     this.persist();
+  }
+
+  get wallet(): number {
+    return this.data.wallet ?? 0;
+  }
+
+  addGold(amount: number): void {
+    if (!(amount > 0)) return;
+    this.data.wallet = this.wallet + Math.floor(amount);
+    this.persist();
+  }
+
+  /** Spend gold; false (and nothing changes) when there isn't enough. */
+  spendGold(amount: number): boolean {
+    if (amount > this.wallet) return false;
+    this.data.wallet = this.wallet - amount;
+    this.persist();
+    return true;
+  }
+
+  get artifacts(): OwnedArtifact[] {
+    return (this.data.artifacts ?? []).map((a) => ({ ...a }));
+  }
+
+  ownsArtifact(id: ArtifactId): boolean {
+    return (this.data.artifacts ?? []).some((a) => a.id === id);
+  }
+
+  addArtifact(artifact: OwnedArtifact): void {
+    if (this.ownsArtifact(artifact.id)) return;
+    this.data.artifacts = [...(this.data.artifacts ?? []), { ...artifact }];
+    this.persist();
+  }
+
+  removeArtifact(id: ArtifactId): void {
+    this.data.artifacts = (this.data.artifacts ?? []).filter((a) => a.id !== id);
+    this.persist();
+  }
+
+  /** Reveal hidden blessings and curses; returns the ones just revealed. */
+  revealArtifacts(): OwnedArtifact[] {
+    const fresh = (this.data.artifacts ?? []).filter((a) => !a.revealed);
+    if (fresh.length === 0) return [];
+    this.data.artifacts = (this.data.artifacts ?? []).map((a) => ({ ...a, revealed: true }));
+    this.persist();
+    return fresh.map((a) => ({ ...a, revealed: true }));
   }
 
   bestFor(levelId: string): BestEntry | undefined {
