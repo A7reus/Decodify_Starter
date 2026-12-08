@@ -114,7 +114,7 @@ export class Chad extends Boss {
       this.setTexture(ART.chad2, P2.roar);
       this.nativeFacing = -1;
       this.body.setSize(70, 110);
-      this.body.setOffset((192 - 70) / 2, 192 - 110 - 30);
+      this.body.setOffset((192 - 70) / 2, 192 - 110 - 2);
       this.idleAnim = this.ensureHover();
     }
     this.hold(P2.roar, 1400);
