@@ -89,6 +89,9 @@ export class GameScene extends Phaser.Scene {
   private shieldUntil = 0;
   private ghostUntil = 0;
   private startedAt = 0;
+  /** For jump/landing dust: were we on the ground last frame, and how fast were we falling. */
+  private wasGrounded = true;
+  private lastFallSpeed = 0;
   private shieldAura?: Phaser.GameObjects.Arc | Phaser.GameObjects.Image;
 
   constructor() {
@@ -190,6 +193,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.grapple?.update(delta);
+    this.footDust();
     this.carryRiders();
     this.trackSafeGround(delta);
     this.updateEffects(time);
@@ -302,6 +306,7 @@ export class GameScene extends Phaser.Scene {
     const killed = enemy.hit(1, bolt.x - bolt.dir * 20);
     this.burst(enemy.x, enemy.y, killed ? 0x9a6cff : 0xffffff, killed ? 10 : 4);
     this.flashFx(bolt.x, bolt.y, FX.sparkSmall, 1);
+    this.popNumber(enemy.x, enemy.body.top - 6, '1', killed ? '#ffd166' : '#ffffff');
     if (killed) this.flashFx(enemy.x, enemy.y, FX.poof, 1.6);
     sfx.play(killed ? 'kill' : 'hit');
     if (killed) gameState.addScore(enemy.points);
@@ -325,6 +330,7 @@ export class GameScene extends Phaser.Scene {
       this.burst(enemy.x, enemy.y, 0x9a6cff, killed ? 10 : 5);
       this.cameras.main.shake(70, 0.0035);
       this.flashFx(enemy.x, enemy.body.top, killed ? FX.poof : FX.sparkBig, killed ? 1.6 : 1.2);
+      this.popNumber(enemy.x, enemy.body.top - 6, String(STOMP_DAMAGE), killed ? '#ffd166' : '#ffffff');
       sfx.play(killed ? 'kill' : 'stomp');
       if (killed) gameState.addScore(enemy.points);
       return;
@@ -407,6 +413,7 @@ export class GameScene extends Phaser.Scene {
     if (!coin.collect()) return;
     gameState.addCoin();
     sfx.play('coin');
+    this.flashFx(coin.x, coin.y, FX.sparkSmall, 0.9);
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -414,6 +421,7 @@ export class GameScene extends Phaser.Scene {
     if (!pickup.collect()) return;
     gameState.addPotion(pickup.kind);
     sfx.play('potion');
+    this.flashFx(pickup.x, pickup.y, FX.burst, 1.4);
     const names: Record<PotionKind, string> = {
       health: 'Health Potion (press 1)',
       shield: 'Invincibility Potion (press 2)',
@@ -608,6 +616,29 @@ export class GameScene extends Phaser.Scene {
     };
     bus.emit('toast', { text: names[ability] ?? 'The way is open.' });
     bus.emit('boss:changed', { name: '', hp: 0, maxHp: 0 });
+  }
+
+  /** Little damage number that floats up from a hit. */
+  popNumber(x: number, y: number, text: string, color = '#ffffff'): void {
+    const label = this.add
+      .text(x, y, text, { fontFamily: GAME.FONT, fontSize: '16px', fontStyle: 'bold', color, stroke: '#1a1020', strokeThickness: 4 })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects + 2);
+    this.tweens.add({ targets: label, y: y - 26, alpha: 0, duration: 520, ease: 'Quad.easeOut', onComplete: () => label.destroy() });
+  }
+
+  /** Dust at the Nerd's feet when he jumps off the ground or lands hard. */
+  private footDust(): void {
+    const body = this.player.body;
+    const grounded = body.blocked.down;
+    const feet = body.bottom - 6;
+    if (this.wasGrounded && !grounded && body.velocity.y < -200 && !this.player.swinging) {
+      this.flashFx(this.player.x, feet, FX.dustSmall, 0.9);
+    } else if (!this.wasGrounded && grounded && this.lastFallSpeed > 380) {
+      this.flashFx(this.player.x, feet, FX.dustBig, Math.min(1.5, this.lastFallSpeed / 500));
+    }
+    this.wasGrounded = grounded;
+    this.lastFallSpeed = Math.max(0, body.velocity.y);
   }
 
   /** A one-shot effect frame from the FX sheet that pops and fades. */
