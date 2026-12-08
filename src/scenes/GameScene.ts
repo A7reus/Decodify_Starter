@@ -16,10 +16,11 @@ import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { GrapplePoint } from '@/entities/GrapplePoint';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
-import type { Npc } from '@/entities/Npc';
+import { Npc } from '@/entities/Npc';
 import type { Pickup } from '@/entities/Pickup';
 import { Chest, Collectible, Crate, Gate, Lever, type Touchable } from '@/entities/Props';
 import { runLog } from '@/systems/RunLog';
+import { roast, type Roaster } from '@/ai/roast';
 import { PLAYER_ANIM, type Player } from '@/entities/Player';
 import type { Shot } from '@/entities/Shot';
 import type { Spring } from '@/entities/Spring';
@@ -160,6 +161,7 @@ export class GameScene extends Phaser.Scene {
 
     this.level = new LevelManager(this, def);
     this.level.build();
+    this.roastFromNpcs(def);
     runLog.startLevel(def.id, def.name);
     // Boss levels: the exit stays shut until the boss falls.
     if (this.bosses.length > 0) this.level.goal?.seal();
@@ -452,6 +454,29 @@ export class GameScene extends Phaser.Scene {
     this.player.placeAt(this.lastSafe.x, this.lastSafe.y);
     this.player.grantInvulnerability(900);
     this.cameras.main.flash(120, 255, 80, 80);
+  }
+
+  /**
+   * Old Gus and Mog open with a jab at how the run has gone so far (template
+   * lines at once, the AI's version if it lands before you talk to them),
+   * then fall back to their authored lines.
+   */
+  private roastFromNpcs(def: LevelDef): void {
+    const voices: Record<string, { who: Roaster; context: string }> = {
+      'Old Gus': { who: 'gus', context: `Old Gus greets the Nerd at the start of ${def.name}.` },
+      Mog: { who: 'mog', context: `Mog's market stall in ${def.name}; his shop opens after each stage.` },
+    };
+    for (const child of this.groups.npcs.getChildren()) {
+      if (!(child instanceof Npc)) continue;
+      const voice = voices[child.npcName];
+      if (!voice) continue;
+      const authored = [...child.dialogue];
+      const jab = roast(voice.who, voice.context, 2);
+      if (jab.lines.length > 0) child.setLines([...jab.lines, ...authored]);
+      void jab.ai.then((lines) => {
+        if (lines && child.active && !child.hasSpoken) child.setLines([...lines, ...authored]);
+      });
+    }
   }
 
   /** How the run log names this stage's spikes and pits. */
