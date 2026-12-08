@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { resolveTheme } from '@/config/theme';
+import { tilesetKey } from '@/content/art';
 import { createEntity } from '@/core/Registry';
 import { TEX } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
+import { TILE_FRAME, solidFrame } from '@/utils/autotile';
 import { tileCenter } from '@/utils/math';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
@@ -33,6 +36,9 @@ export class LevelManager {
 
   goal?: Goal;
 
+  /** The tileset in use, or null when the theme has no art (starter look). */
+  readonly tileset: TileLook | null;
+
   private solidGrid = new Set<string>();
   private spawned: Phaser.GameObjects.GameObject[] = [];
 
@@ -48,6 +54,7 @@ export class LevelManager {
 
     this.solids = scene.physics.add.staticGroup();
     this.oneways = scene.physics.add.staticGroup();
+    this.tileset = resolveTileset(scene, def);
   }
 
   build(): void {
@@ -88,27 +95,52 @@ export class LevelManager {
         const px = tileCenter(x, this.tileSize);
         const py = tileCenter(y, this.tileSize);
 
+        const look = this.tileset;
         switch (kind) {
           case 'solid': {
             this.solidGrid.add(`${x},${y}`);
-            const exposedTop = this.kindAt(x, y - 1) !== 'solid';
-            this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
-              .setDepth(DEPTH.tiles);
+            if (look) {
+              const solid = (dx: number, dy: number) => this.kindAt(x + dx, y + dy) === 'solid';
+              const frame = solidFrame(
+                { up: solid(0, -1), down: solid(0, 1), left: solid(-1, 0), right: solid(1, 0) },
+                x,
+                y,
+              );
+              this.tile(px, py, frame, DEPTH.tiles);
+            } else {
+              const exposedTop = this.kindAt(x, y - 1) !== 'solid';
+              this.scene.add
+                .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
+                .setDepth(DEPTH.tiles);
+            }
             break;
           }
           case 'oneway':
-            this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
+            if (look) this.tile(px, py, TILE_FRAME.oneway, DEPTH.oneway);
+            else this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
             break;
           case 'spike':
-            this.spawned.push(new Spikes(this.scene, px, py));
+            this.spawned.push(new Spikes(this.scene, px, py, look && { ...look, frame: TILE_FRAME.hazard }));
             break;
           case 'spring':
-            this.spawned.push(new Spring(this.scene, px, py));
+            this.spawned.push(new Spring(this.scene, px, py, look && { ...look, frame: TILE_FRAME.bounce }));
+            break;
+          case 'wall':
+            if (look) this.tile(px, py, TILE_FRAME.wall, DEPTH.hills + 5);
+            break;
+          case 'deco':
+            if (look) this.tile(px, py, TILE_FRAME.deco, DEPTH.hills + 6);
             break;
         }
       }
     }
+  }
+
+  private tile(px: number, py: number, frame: number, depth: number): void {
+    const look = this.tileset;
+    if (!look) return;
+    const image = this.scene.add.image(px, py, look.key, frame).setDepth(depth);
+    if (look.tint !== undefined) image.setTint(look.tint);
   }
 
   /**
@@ -169,4 +201,27 @@ export class LevelManager {
       if (spec.type === 'goal') this.goal = object as Goal;
     }
   }
+}
+
+/** A tileset texture plus an optional tint (used when borrowing another theme's tiles). */
+export interface TileLook {
+  key: string;
+  tint?: number;
+}
+
+/** Same, pointing at one frame of the tileset. */
+export interface TileFrameLook extends TileLook {
+  frame: number;
+}
+
+function resolveTileset(scene: Phaser.Scene, def: LevelDef): TileLook | null {
+  const theme = resolveTheme(def.theme);
+  if (theme.tiles && scene.textures.exists(tilesetKey(theme.tiles))) {
+    return { key: tilesetKey(theme.tiles) };
+  }
+  const fallback = theme.tilesFallback;
+  if (fallback && scene.textures.exists(tilesetKey(fallback.name))) {
+    return { key: tilesetKey(fallback.name), tint: fallback.tint };
+  }
+  return null;
 }
