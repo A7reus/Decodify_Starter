@@ -51,11 +51,12 @@ const PAGES: Record<EndingRoute, Page[]> = {
     {
       left: FACE.pookie,
       right: FACE.nerdAngry,
-      text: 'The cage lifts. Pookie steps out, and then steps back. "Who did you hurt to get here?"',
+      text: 'The cage lifts. Pookie looks at you for a long moment. "Who did you hurt to get here?" Then she walks to Chad\'s side instead.',
     },
     {
-      left: FACE.nerdAngry,
-      text: 'You pick up Chad\'s crown. It fits. The kingdom bows to a new Demon King.',
+      left: FACE.chad,
+      right: FACE.nerdAngry,
+      text: 'Chad rests a hand on her shoulder. "Told you, little brother." On the floor, your shadow has grown horns.',
     },
   ],
 };
@@ -73,6 +74,9 @@ export class EndingScene extends Phaser.Scene {
   private typing?: Phaser.Time.TimerEvent;
   private body?: Phaser.GameObjects.Text;
   private fullText = '';
+  private backdrop?: Phaser.GameObjects.Image;
+  private shade?: Phaser.GameObjects.Rectangle;
+  private title?: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.ENDING);
@@ -84,14 +88,17 @@ export class EndingScene extends Phaser.Scene {
     this.pages = PAGES[this.route];
     this.index = 0;
 
-    const bg = backgroundKey('capitol');
+    // The route's illustration sits dimmed behind the dialogue, then is
+    // revealed in full on the last page.
+    const art = this.route === 'pacifist' ? ART.endingPacifist : ART.endingMilitarist;
+    const bg = this.textures.exists(art) ? art : backgroundKey('capitol');
     if (this.textures.exists(bg)) {
-      this.add.image(0, 0, bg).setOrigin(0).setDisplaySize(GAME.WIDTH, GAME.HEIGHT).setTint(0x5a4a5e);
+      this.backdrop = this.add.image(0, 0, bg).setOrigin(0).setDisplaySize(GAME.WIDTH, GAME.HEIGHT).setTint(0x5a4a5e);
     }
-    this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x120a16, 0.55).setOrigin(0);
+    this.shade = this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x120a16, 0.55).setOrigin(0);
 
     const title = this.route === 'pacifist' ? 'THE GENTLE HERO' : 'THE NEW DEMON KING';
-    this.add
+    this.title = this.add
       .text(GAME.WIDTH / 2, 48, title, {
         fontFamily: GAME.FONT,
         fontSize: '40px',
@@ -173,31 +180,34 @@ export class EndingScene extends Phaser.Scene {
     this.layer?.destroy();
     const layer = this.add.container(0, 0).setDepth(DEPTH.overlay);
     this.layer = layer;
+    // Reveal the ending illustration; the stats sit in a panel at the bottom.
+    this.backdrop?.clearTint();
+    this.shade?.setVisible(false);
+    this.title?.setY(36);
+    layer.add(this.add.rectangle(GAME.WIDTH / 2, 438, 640, 176, 0x0c0610, 0.82).setStrokeStyle(2, 0xe8b04a));
     const karma = save.totalKarma();
     const lines = [
       'THE END',
-      '',
       `Final stage time   ${formatTime(this.result.timeSec)}`,
       `Run score          ${this.result.runScore}`,
       `Innocents harmed   ${karma}`,
-      '',
       this.route === 'pacifist'
         ? 'You spared everyone. Pookie is very proud of you.'
         : 'Spare every citizen to see the other ending.',
     ];
     layer.add(
       this.add
-        .text(GAME.WIDTH / 2, 120, lines.join('\n'), {
+        .text(GAME.WIDTH / 2, 358, lines.join('\n'), {
           fontFamily: GAME.MONO,
-          fontSize: '20px',
+          fontSize: '16px',
           color: '#f4ecff',
           align: 'center',
-          lineSpacing: 8,
+          lineSpacing: 3,
         })
         .setOrigin(0.5, 0),
     );
     layer.add(
-      new Button(this, GAME.WIDTH / 2, 440, 'Back to title', {
+      new Button(this, GAME.WIDTH / 2, 494, 'Back to title', {
         primary: true,
         onClick: () => this.scene.start(SCENES.TITLE),
       }),
