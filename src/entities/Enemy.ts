@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { FX } from '@/content/art';
 
 /**
  * Base class for anything that fights the player.
@@ -22,6 +23,9 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   stompable = true;
   /** Sheets with a drawn "defeated" pose set this; placeholders get squashed. */
   deadFrame?: number;
+  /** Flyers: when defeated, drop to the ground before fading away. */
+  protected fallOnDeath = false;
+  private fallState?: { landed: boolean; giveUpAt: number };
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string, frame = 0) {
     super(scene, x, y, texture, frame);
@@ -34,6 +38,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   override preUpdate(time: number, delta: number): void {
     super.preUpdate(time, delta);
     if (this.alive) this.tick(time, delta);
+    else if (this.fallState) this.updateFall(time);
   }
 
   protected abstract tick(time: number, delta: number): void;
@@ -53,12 +58,22 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.kill();
       return true;
     }
-    this.setTintFill(0xffffff);
-    this.scene.time.delayedCall(70, () => {
-      if (this.active) this.clearTint();
-    });
+    this.flashHit();
     this.body.setVelocityX(this.x < fromX ? -120 : 120);
     return false;
+  }
+
+  /** Hit feedback: white flash, then red, with a quick squash. */
+  protected flashHit(): void {
+    this.setTintFill(0xffffff);
+    this.scene.time.delayedCall(60, () => {
+      if (!this.active) return;
+      this.setTint(0xff5a5a);
+      this.scene.time.delayedCall(90, () => this.active && this.alive && this.clearTint());
+    });
+    const sx = this.scaleX;
+    const sy = this.scaleY;
+    this.scene.tweens.add({ targets: this, scaleX: sx * 1.18, scaleY: sy * 0.86, duration: 60, yoyo: true, onComplete: () => this.active && this.setScale(sx, sy) });
   }
 
   /** Shielded enemies override this to ignore hits from the front. */
@@ -73,6 +88,10 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   /** Defeated: flatten, fade, then remove. */
   kill(): void {
     if (!this.alive) return;
+    if (this.fallOnDeath) {
+      this.dropDead();
+      return;
+    }
     this.alive = false;
     this.body.checkCollision.none = true;
     this.body.setVelocity(0, 0);
@@ -92,5 +111,35 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
       duration: 160,
       onComplete: () => this.destroy(),
     });
+  }
+
+  /** Flyer death: stop flapping, tumble down under gravity, land, then fade. */
+  private dropDead(): void {
+    this.alive = false;
+    this.anims.stop();
+    if (this.deadFrame !== undefined) this.setFrame(this.deadFrame);
+    this.setTintFill(0xffffff);
+    this.scene.time.delayedCall(80, () => this.active && this.clearTint());
+    // Still collide with the level (to land), but nothing else reacts to a dead body.
+    this.body.setAllowGravity(true);
+    this.body.setVelocity(this.body.velocity.x * 0.3, -140);
+    this.body.setDrag(60, 0);
+    this.setAngle(this.flipX ? -20 : 20);
+    this.fallState = { landed: false, giveUpAt: this.scene.time.now + 3000 };
+  }
+
+  private updateFall(time: number): void {
+    const state = this.fallState;
+    if (!state || state.landed) return;
+    if (this.body.blocked.down || time > state.giveUpAt) {
+      state.landed = true;
+      this.setAngle(0);
+      this.body.setVelocity(0, 0);
+      this.body.setAllowGravity(false);
+      this.body.enable = false;
+      // Thud: a puff of dust where it landed (GameScene draws FX).
+      (this.scene as { flashFx?: (x: number, y: number, frame: number, scale?: number) => void }).flashFx?.(this.x, this.body.bottom - 8, FX.dustBig, 1.2);
+      this.scene.tweens.add({ targets: this, alpha: 0, delay: 600, duration: 400, onComplete: () => this.destroy() });
+    }
   }
 }
