@@ -43,6 +43,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCutDone = true;
   private invulnUntil = 0;
   private facing = 1;
+  /** A one-shot action pose (shoot, throw) shown instead of movement poses. */
+  private action?: { anim: string; until: number };
+  /** Base opacity; the invisibility potion lowers it. */
+  ghostAlpha = 1;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -121,7 +125,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- animation -------------------------------------------------------
     const vx = Math.abs(this.body.velocity.x);
-    if (!onGround) {
+    if (this.action && time < this.action.until) {
+      this.play(this.action.anim, true);
+    } else if (!onGround) {
       this.play(this.body.velocity.y < 0 ? PLAYER_ANIM.jump : PLAYER_ANIM.fall, true);
     } else if (vx > 18) {
       this.play(PLAYER_ANIM.run, true);
@@ -130,7 +136,39 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // --- invulnerability blink -------------------------------------------
-    this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
+    const blink = this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1;
+    this.setAlpha(blink * this.ghostAlpha);
+  }
+
+  /** Show an action pose for `ms` (it overrides run/jump poses meanwhile). */
+  playAction(anim: string, ms: number): void {
+    this.action = { anim, until: this.scene.time.now + ms };
+    this.play(anim, true);
+  }
+
+  /** Brief invulnerability, e.g. after a hazard teleport or respawn. */
+  grantInvulnerability(ms: number): void {
+    this.invulnUntil = Math.max(this.invulnUntil, this.scene.time.now + ms);
+  }
+
+  /** Teleport without killing momentum checks (hazard respawn). */
+  placeAt(x: number, y: number): void {
+    this.body.reset(x, y);
+    this.coyote = 0;
+    this.buffer = 0;
+  }
+
+  /** Undo `kill()`: back on your feet at (x, y). */
+  revive(x: number, y: number): void {
+    this.scene.tweens.killTweensOf(this);
+    this.dead = false;
+    this.action = undefined;
+    this.body.checkCollision.none = false;
+    this.clearTint();
+    this.setAlpha(1);
+    this.placeAt(x, y);
+    this.grantInvulnerability(1200);
+    this.play(PLAYER_ANIM.idle, true);
   }
 
   /** A stomp bounce. Refills the jump so chaining feels good. */
@@ -179,7 +217,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.checkCollision.none = true;
     this.body.setVelocity(0, -260);
     this.body.setAllowGravity(true);
-    this.play(PLAYER_ANIM.hurt, true);
+    this.play(PLAYER_ANIM.down, true);
     this.setTint(0xff6b6b);
     this.scene.tweens.add({
       targets: this,
