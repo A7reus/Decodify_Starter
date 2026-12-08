@@ -192,3 +192,49 @@ test('the Nerd spawns standing on the floor, not sunk into it', async ({ page })
   }
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('with the AI offline, the roasts fall back to the run log and nothing breaks', async ({ page }) => {
+  const errors = collectErrors(page);
+  // The model is unreachable: every call to the gateway fails.
+  await page.route('**/llm/**', (route) => route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'decodify.runlog.v1',
+      JSON.stringify({
+        version: 1,
+        hits: { 'a bat': 3 },
+        knockouts: { 'a bat': 2 },
+        kills: {},
+        levels: {
+          '1': {
+            name: 'The Dungeon', attempts: 1, clears: 1, knockouts: 2, coinsGot: 18, coinsTotal: 18,
+            secretFound: false, secretKind: 'scrunchie', chestsMissed: 0, potionsMissed: 0, citizensHarmed: 0, timeSec: 60,
+          },
+        },
+        purchases: [], cursesFound: 0, potionsDrunk: 0,
+      }),
+    );
+  });
+  await boot(page);
+  await page.evaluate(() => (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.start('Shop'));
+  await expect
+    .poll(() => page.evaluate(() => (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.getScene('Shop').quip.text), {
+      timeout: 15_000,
+    })
+    .toContain("Pookie's scrunchie");
+
+  // Old Gus in the forest opens with the template jab, then his own lines.
+  await page.evaluate(() => (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.start('Game', { levelId: '2' }));
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const scene = (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.getScene('Game');
+        const gus = scene.groups?.npcs.getChildren().find((n: AnyGame) => n.npcName === 'Old Gus');
+        return gus ? gus.dialogue[0] : '';
+      }),
+    )
+    .toContain("Pookie's scrunchie");
+  // The browser logs the refused requests themselves; anything else is a real error.
+  const real = errors.filter((e) => !e.includes('Failed to load resource'));
+  expect(real, real.join('\n')).toEqual([]);
+});
