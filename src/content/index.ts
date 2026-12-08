@@ -11,6 +11,7 @@ import { Flyer } from '@/entities/enemies/Flyer';
 import { DECKHAND, HELLGUARD, IMP_JAILER, Patroller } from '@/entities/enemies/Patroller';
 import { Pickup } from '@/entities/Pickup';
 import { GrapplePoint } from '@/entities/GrapplePoint';
+import { Cage } from '@/entities/Cage';
 import { Bilgefang } from '@/entities/bosses/Bilgefang';
 import { Chad } from '@/entities/bosses/Chad';
 import { POTION_KINDS } from '@/systems/GameState';
@@ -80,6 +81,9 @@ registerEntity('boss.chad', (scene, spec) =>
 
 /** A ring the grapple can hook. */
 registerEntity('grapple', (scene, spec) => new GrapplePoint(scene, spec.x, spec.y));
+
+/** Pookie's cage: opens when the final boss falls. */
+registerEntity('cage', (scene, spec) => new Cage(scene, spec.x, spec.y));
 
 registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 
