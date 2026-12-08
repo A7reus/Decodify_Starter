@@ -50,6 +50,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   ghostAlpha = 1;
   /** True while hanging from the grapple: the Grapple system drives movement. */
   swinging = false;
+  /** Artifact modifiers (Swift Sandals, Iron Aegis). */
+  speedMult = 1;
+  invulnMult = 1;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -102,7 +105,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- horizontal movement -------------------------------------------
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const target = dir * TUNING.maxRun;
+    const target = dir * TUNING.maxRun * this.speedMult;
     const accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
     this.body.setVelocityX(approach(this.body.velocity.x, target, accel * dt));
 
@@ -212,7 +215,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   hurt(fromX: number, time: number): boolean {
     if (this.dead || this.isInvulnerable(time)) return false;
 
-    this.invulnUntil = time + TUNING.invulnMs;
+    this.invulnUntil = time + TUNING.invulnMs * this.invulnMult;
     const away = this.x < fromX ? -1 : 1;
     this.body.setVelocity(away * TUNING.knockbackX, -TUNING.knockbackY);
     this.play(PLAYER_ANIM.hurt, true);
