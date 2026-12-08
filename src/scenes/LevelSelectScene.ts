@@ -27,6 +27,11 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Phaser reuses this scene object on every visit: drop the previous
+    // visit's (destroyed) cards so keyboard selection targets the new ones.
+    this.cards = [];
+    this.selected = 0;
+
     const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
 
