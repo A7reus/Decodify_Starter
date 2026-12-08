@@ -12,6 +12,7 @@ import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Citizen } from '@/entities/Citizen';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
+import type { GrapplePoint } from '@/entities/GrapplePoint';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Pickup } from '@/entities/Pickup';
@@ -20,6 +21,7 @@ import type { Shot } from '@/entities/Shot';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState, type PotionKind } from '@/systems/GameState';
+import { Grapple } from '@/systems/Grapple';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
@@ -67,6 +69,9 @@ export class GameScene extends Phaser.Scene {
   levelDef!: LevelDef;
   /** Bosses register themselves here when spawned. */
   bosses: Boss[] = [];
+  /** Grapple rings register themselves here when spawned. */
+  grapplePoints: GrapplePoint[] = [];
+  private grapple?: Grapple;
   /** Set when the final boss falls: the exit leads to the ending. */
   private finale = false;
 
@@ -101,6 +106,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = false;
     this.platformPrev.clear();
     this.bosses = [];
+    this.grapplePoints = [];
     this.finale = false;
     this.nextShotAt = 0;
     this.shieldUntil = 0;
@@ -137,6 +143,7 @@ export class GameScene extends Phaser.Scene {
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
     this.respawnPoint = { ...spawn };
+    this.grapple = new Grapple(this, this.player, this.grapplePoints, () => this.hasAbility('grapple'));
     this.lastSafe = { ...spawn };
 
     this.shieldAura = this.add
@@ -178,6 +185,7 @@ export class GameScene extends Phaser.Scene {
     if (this.finished || this.dying) return;
 
     this.player.update(time, delta);
+    this.grapple?.update(delta);
     this.carryRiders();
     this.trackSafeGround(delta);
     this.updateEffects(time);
@@ -185,6 +193,11 @@ export class GameScene extends Phaser.Scene {
     if (input.consumeShoot()) this.shoot(time);
 
     if (this.player.y > this.level.heightPx + 64) this.hazardHit();
+  }
+
+  /** Learned from a boss, or granted by the level (so skipping ahead still works). */
+  hasAbility(ability: string): boolean {
+    return save.hasAbility(ability) || (this.levelDef.abilities ?? []).includes(ability);
   }
 
   /** True while the invisibility potion is active: enemies lose track of you. */
@@ -351,6 +364,7 @@ export class GameScene extends Phaser.Scene {
       this.killPlayer();
       return;
     }
+    this.grapple?.release(false);
     this.player.placeAt(this.lastSafe.x, this.lastSafe.y);
     this.player.grantInvulnerability(900);
     this.cameras.main.flash(120, 255, 80, 80);

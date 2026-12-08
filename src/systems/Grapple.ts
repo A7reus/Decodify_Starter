@@ -1,0 +1,147 @@
+import Phaser from 'phaser';
+import { DEPTH } from '@/config/game';
+import { bus } from '@/core/EventBus';
+import type { GrapplePoint } from '@/entities/GrapplePoint';
+import { PLAYER_ANIM, type Player } from '@/entities/Player';
+import { input } from '@/systems/InputManager';
+
+/** How far the hook reaches, px. */
+export const GRAPPLE_RANGE = 260;
+const MIN_ROPE = 70;
+const MAX_ROPE = 200;
+/** Pendulum gravity, px/s². A bit stronger than real gravity feels snappier. */
+const SWING_GRAVITY = 1300;
+/** Holding left/right pumps the swing, rad/s². */
+const PUMP = 3.2;
+const DAMPING = 0.4;
+const RELEASE_JUMP = 260;
+
+/**
+ * The grapple hook, learned from Admiral Bilgefang. Press K (or C) near a
+ * ring to hook it; the Nerd swings like a pendulum. Hold a direction to
+ * pump, press jump (or K again) to let go and keep the momentum.
+ *
+ * The swing is simulated as an angle around the ring, then turned into a
+ * body velocity, so walls and floors still block the Nerd mid-swing.
+ */
+export class Grapple {
+  private anchor?: GrapplePoint;
+  private length = 0;
+  private angle = 0;
+  private omega = 0;
+  private readonly rope: Phaser.GameObjects.Graphics;
+  private warned = false;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly player: Player,
+    private readonly points: GrapplePoint[],
+    private readonly learned: () => boolean,
+  ) {
+    this.rope = scene.add.graphics().setDepth(DEPTH.player - 1);
+  }
+
+  get active(): boolean {
+    return this.anchor !== undefined;
+  }
+
+  /** The ring K would hook right now, if any. */
+  private target(): GrapplePoint | undefined {
+    let best: GrapplePoint | undefined;
+    let bestDist = GRAPPLE_RANGE;
+    for (const point of this.points) {
+      if (point.y > this.player.y - 8) continue;
+      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, point.x, point.y);
+      if (dist < bestDist) {
+        best = point;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  update(delta: number): void {
+    const player = this.player;
+    const target = this.active || player.dead ? undefined : this.target();
+    const canHook = this.learned();
+    for (const point of this.points) point.setHighlight(canHook && point === target);
+
+    const pressed = input.consumeGrapple();
+    if (!this.active) {
+      if (!pressed || player.dead) return;
+      if (!canHook) {
+        if (!this.warned) bus.emit('toast', { text: 'You have not learned the grapple yet.' });
+        this.warned = true;
+        return;
+      }
+      if (target) this.attach(target);
+      return;
+    }
+
+    if (player.dead || pressed) {
+      this.release(false);
+      return;
+    }
+    if (input.consumeJump()) {
+      this.release(true);
+      return;
+    }
+    this.swing(delta);
+  }
+
+  private attach(point: GrapplePoint): void {
+    const player = this.player;
+    this.anchor = point;
+    const dx = player.x - point.x;
+    const dy = player.y - point.y;
+    this.length = Phaser.Math.Clamp(Math.hypot(dx, dy), MIN_ROPE, MAX_ROPE);
+    this.angle = Math.atan2(dx, dy);
+    // Keep the current momentum: project velocity onto the swing tangent.
+    const tx = Math.cos(this.angle);
+    const ty = -Math.sin(this.angle);
+    this.omega = (player.body.velocity.x * tx + player.body.velocity.y * ty) / this.length;
+    player.swinging = true;
+    player.body.setAllowGravity(false);
+    player.playAction(PLAYER_ANIM.throw, 160);
+  }
+
+  private swing(delta: number): void {
+    const player = this.player;
+    const anchor = this.anchor;
+    if (!anchor) return;
+    const dt = Math.min(delta, 40) / 1000;
+
+    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    let alpha = (-SWING_GRAVITY / this.length) * Math.sin(this.angle) + dir * PUMP;
+    alpha -= this.omega * DAMPING;
+    this.omega += alpha * dt;
+    // Bumping a wall kills the swing instead of tunnelling through it.
+    if ((player.body.blocked.left && this.omega < 0) || (player.body.blocked.right && this.omega > 0)) this.omega *= -0.2;
+    if (player.body.blocked.down && Math.cos(this.angle) > 0.9) this.omega *= 0.8;
+    this.angle = Phaser.Math.Clamp(this.angle + this.omega * dt, -2.4, 2.4);
+
+    const tx = anchor.x + Math.sin(this.angle) * this.length;
+    const ty = anchor.y + Math.cos(this.angle) * this.length;
+    // Drive the body to the rope position so collisions still apply.
+    player.body.setVelocity((tx - player.x) / dt, (ty - player.y) / dt);
+    if (Math.abs(this.omega) > 0.2) player.setFlipX(this.omega < 0);
+
+    this.rope.clear();
+    this.rope.lineStyle(2, 0x3a2a1e, 1).lineBetween(player.x, player.y - 10, anchor.x, anchor.y);
+    this.rope.lineStyle(1, 0xc8a070, 1).lineBetween(player.x, player.y - 11, anchor.x, anchor.y - 1);
+  }
+
+  /** Let go, flinging the Nerd along the swing. A jump release adds lift. */
+  release(jump: boolean): void {
+    if (!this.anchor) return;
+    const player = this.player;
+    const speed = this.omega * this.length;
+    const vx = Math.cos(this.angle) * speed;
+    const vy = -Math.sin(this.angle) * speed;
+    this.anchor = undefined;
+    this.rope.clear();
+    player.swinging = false;
+    player.body.setAllowGravity(true);
+    player.body.setVelocity(Phaser.Math.Clamp(vx * 1.1, -560, 560), Math.min(vy, 0) - (jump ? RELEASE_JUMP : 0));
+  }
+}

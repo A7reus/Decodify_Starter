@@ -47,6 +47,8 @@ export interface LevelDef {
   objects?: SpawnSpec[];
   /** Short line shown when the level starts. */
   hint?: string;
+  /** Abilities this level grants even if their boss was skipped (grapple, doublejump). */
+  abilities?: string[];
 }
 
 export type ThemeName =
