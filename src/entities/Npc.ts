@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { ensureLoop } from '@/core/anim';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -8,6 +9,10 @@ export interface NpcOptions {
   lines: string[];
   /** Optional texture key. Defaults to the built-in robot. */
   texture?: string;
+  /** For 64x64 character sheets: frames to loop while idle. */
+  idleFrames?: number[];
+  /** Mirror the art (sheets drawn facing the other way). */
+  flip?: boolean;
 }
 
 /**
@@ -25,24 +30,39 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   private nextTalkAt = 0;
   private bubble?: Phaser.GameObjects.Text;
   private label: Phaser.GameObjects.Text;
+  private bubbleY = -24;
 
   constructor(scene: GameScene, x: number, y: number, options: NpcOptions) {
-    super(scene, x, y, options.texture ?? TEX.npc);
+    const large = Boolean(options.idleFrames);
+    // 64x64 sheets stand on the tile floor: shift up so the feet line up.
+    super(scene, x, large ? y - 16 : y, options.texture ?? TEX.npc, options.idleFrames?.[0] ?? 0);
     this.npcName = options.name;
     this.lines = options.lines.length > 0 ? options.lines : ['...'];
 
     scene.add.existing(this);
     scene.physics.add.existing(this, true);
     this.setDepth(DEPTH.npcs);
-    this.body.setSize(26, 28);
-    this.body.setOffset(3, 4);
+    if (large) {
+      this.body.setSize(40, 44);
+      this.body.setOffset(12, 19);
+      if (options.idleFrames && options.texture) {
+        this.play(ensureLoop(scene, options.texture, 2, options.idleFrames));
+      }
+    } else {
+      this.body.setSize(26, 28);
+      this.body.setOffset(3, 4);
+    }
+    this.setFlipX(Boolean(options.flip));
     scene.groups.npcs.add(this);
+    this.bubbleY = large ? -26 : -24;
 
     this.label = scene.add
       .text(x, y + 19, this.npcName, {
         fontFamily: GAME.FONT,
-        fontSize: '11px',
-        color: '#dbe7ff',
+        fontSize: '12px',
+        color: '#ffe9a8',
+        stroke: '#1a1020',
+        strokeThickness: 3,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.npcs);
@@ -79,7 +99,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.bubble?.destroy();
 
     const bubble = this.scene.add
-      .text(this.x, this.y - 24, line, {
+      .text(this.x, this.y + this.bubbleY, line, {
         fontFamily: GAME.FONT,
         fontSize: '12px',
         color: '#0d1117',

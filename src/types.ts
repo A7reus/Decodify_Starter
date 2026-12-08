@@ -79,25 +79,28 @@ export interface Theme {
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
   'coins:changed': { coins: number };
-  'lives:changed': { lives: number };
+  'hp:changed': { hp: number; maxHp: number };
   'score:changed': { score: number };
+  'potions:changed': { health: number; shield: number; ghost: number };
+  'karma:changed': { citizensKilled: number };
+  /** A timed potion effect started (durationMs) or ended (0). */
+  'effect:changed': { effect: 'shield' | 'ghost'; durationMs: number };
   'level:started': {
     levelId: string;
     name: string;
     hint?: string;
-    lives: number;
     coins: number;
     score: number;
   };
-  'level:complete': { levelId: string; coins: number; score: number; lives: number };
-  'game:over': { levelId: string; coins: number; score: number };
+  'level:complete': { levelId: string; coins: number; score: number };
+  /** A boss fight began (name, max hp) or its hp changed. */
+  'boss:changed': { name: string; hp: number; maxHp: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
 }
 
 /** Result handed to the ResultScene. */
 export interface RunResult {
-  outcome: 'complete' | 'gameover';
   levelId: string;
   /** Coins collected in this level. */
   coins: number;
@@ -105,5 +108,9 @@ export interface RunResult {
   score: number;
   /** Score across the whole run so far. */
   runScore: number;
-  lives: number;
+  deaths: number;
+  /** Citizens killed in this level (karma). */
+  citizensKilled: number;
+  /** Seconds taken. */
+  timeSec: number;
 }

@@ -6,14 +6,19 @@ import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import { Bolt } from '@/entities/Bolt';
+import type { Checkpoint } from '@/entities/Checkpoint';
+import type { Citizen } from '@/entities/Citizen';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
-import type { Player } from '@/entities/Player';
+import type { Pickup } from '@/entities/Pickup';
+import { PLAYER_ANIM, type Player } from '@/entities/Player';
+import type { Shot } from '@/entities/Shot';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
-import { gameState } from '@/systems/GameState';
+import { gameState, type PotionKind } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
@@ -27,18 +32,32 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  bolts: Phaser.Physics.Arcade.Group;
+  enemyShots: Phaser.Physics.Arcade.Group;
+  citizens: Phaser.Physics.Arcade.Group;
+  pickups: Phaser.Physics.Arcade.Group;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
   levelId?: string;
 }
 
+/** Crossbow cooldown between shots, ms. */
+const SHOOT_COOLDOWN_MS = 320;
+/** Damage a stomp deals (a bolt deals 1). */
+const STOMP_DAMAGE = 2;
+const POTION_MS = { shield: 6000, ghost: 7000 } as const;
+const HEAL_AMOUNT = 2;
+
 /**
  * The level scene: builds the world, owns the player, and resolves every
- * interaction (collect, stomp, hurt, bounce, finish).
+ * interaction (collect, stomp, shoot, hurt, respawn, finish).
  *
- * Deliberately flat — you can read it top to bottom. Systems live in
- * `src/systems` so this file stays about *rules*, not plumbing.
+ * Health replaces lives: damage costs hearts; at zero the Nerd respawns at the
+ * last lit lantern with full health. Spikes and pits cost one heart and put
+ * him back on the last safe ground. Nothing in the world respawns, so dying
+ * never farms coins.
  */
 export class GameScene extends Phaser.Scene {
   groups!: WorldGroups;
@@ -51,6 +70,14 @@ export class GameScene extends Phaser.Scene {
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
+  private respawnPoint = { x: 0, y: 0 };
+  private lastSafe = { x: 0, y: 0 };
+  private groundedFor = 0;
+  private nextShotAt = 0;
+  private shieldUntil = 0;
+  private ghostUntil = 0;
+  private startedAt = 0;
+  private shieldAura?: Phaser.GameObjects.Arc;
 
   constructor() {
     super(SCENES.GAME);
@@ -68,6 +95,11 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
+    this.nextShotAt = 0;
+    this.shieldUntil = 0;
+    this.ghostUntil = 0;
+    this.groundedFor = 0;
+    this.startedAt = this.time.now;
     gameState.startLevel(def.id);
     input.clearTransient();
 
@@ -83,6 +115,11 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      bolts: this.physics.add.group({ allowGravity: false }),
+      enemyShots: this.physics.add.group({ allowGravity: false }),
+      citizens: this.physics.add.group(),
+      pickups: this.physics.add.group({ allowGravity: false }),
+      checkpoints: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
@@ -90,6 +127,14 @@ export class GameScene extends Phaser.Scene {
 
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
+    this.respawnPoint = { ...spawn };
+    this.lastSafe = { ...spawn };
+
+    this.shieldAura = this.add
+      .circle(spawn.x, spawn.y, 30, 0xffd24a, 0.16)
+      .setStrokeStyle(2, 0xffe48a, 0.8)
+      .setDepth(DEPTH.player + 1)
+      .setVisible(false);
 
     this.setupCamera();
     this.setupCollisions();
@@ -102,7 +147,6 @@ export class GameScene extends Phaser.Scene {
       levelId: def.id,
       name: def.name,
       hint: def.hint,
-      lives: gameState.lives,
       coins: gameState.levelCoins,
       score: gameState.score,
     });
@@ -126,8 +170,17 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.carryRiders();
+    this.trackSafeGround(delta);
+    this.updateEffects(time);
 
-    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    if (input.consumeShoot()) this.shoot(time);
+
+    if (this.player.y > this.level.heightPx + 64) this.hazardHit();
+  }
+
+  /** True while the invisibility potion is active: enemies lose track of you. */
+  isPlayerHidden(): boolean {
+    return this.time.now < this.ghostUntil;
   }
 
   /* ------------------------------------------------------------- setup */
@@ -141,56 +194,177 @@ export class GameScene extends Phaser.Scene {
   }
 
   private setupCollisions(): void {
-    this.physics.add.collider(this.player, this.level.solids);
-    this.physics.add.collider(this.player, this.level.oneways);
-    this.physics.add.collider(this.player, this.groups.platforms);
+    const { solids, oneways } = this.level;
+    const g = this.groups;
 
-    this.physics.add.collider(this.groups.enemies, this.level.solids);
-    this.physics.add.collider(this.groups.enemies, this.level.oneways);
-    this.physics.add.collider(this.groups.enemies, this.groups.platforms);
-    this.physics.add.collider(this.groups.enemies, this.groups.enemies);
+    this.physics.add.collider(this.player, solids);
+    this.physics.add.collider(this.player, oneways);
+    this.physics.add.collider(this.player, g.platforms);
 
-    this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
-      this.handleCoin(object as Coin);
+    for (const walkers of [g.enemies, g.citizens]) {
+      this.physics.add.collider(walkers, solids);
+      this.physics.add.collider(walkers, oneways);
+      this.physics.add.collider(walkers, g.platforms);
+    }
+    this.physics.add.collider(g.enemies, g.enemies);
+
+    this.physics.add.collider(g.bolts, solids, (bolt) => this.boltSpark(bolt as Bolt));
+    this.physics.add.overlap(g.bolts, g.enemies, (bolt, enemy) => this.boltHitsEnemy(bolt as Bolt, enemy as Enemy));
+    this.physics.add.overlap(g.bolts, g.citizens, (bolt, citizen) => {
+      const b = bolt as Bolt;
+      if (b.spent) return;
+      b.consume();
+      this.harmCitizen(citizen as Citizen);
     });
 
-    this.physics.add.overlap(this.player, this.groups.enemies, (_p, object) => {
-      this.handleEnemy(object as Enemy);
+    this.physics.add.collider(g.enemyShots, solids, (shot) => (shot as Shot).pop());
+    this.physics.add.overlap(this.player, g.enemyShots, (_p, shot) => {
+      const s = shot as Shot;
+      if (!s.body.enable) return;
+      s.pop();
+      this.hurtPlayer(s.x, s.damage);
     });
 
-    this.physics.add.overlap(this.player, this.groups.hazards, () => {
-      this.killPlayer();
-    });
-
-    this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
-      this.handleSpring(object as Spring);
-    });
-
-    this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
-      (object as Npc).talk(this.time.now);
-    });
+    this.physics.add.overlap(this.player, g.coins, (_p, object) => this.handleCoin(object as Coin));
+    this.physics.add.overlap(this.player, g.pickups, (_p, object) => this.handlePickup(object as Pickup));
+    this.physics.add.overlap(this.player, g.enemies, (_p, object) => this.handleEnemy(object as Enemy));
+    this.physics.add.overlap(this.player, g.citizens, (_p, object) => this.handleCitizenTouch(object as Citizen));
+    this.physics.add.overlap(this.player, g.hazards, () => this.hazardHit());
+    this.physics.add.overlap(this.player, g.springs, (_p, object) => this.handleSpring(object as Spring));
+    this.physics.add.overlap(this.player, g.npcs, (_p, object) => (object as Npc).talk(this.time.now));
+    this.physics.add.overlap(this.player, g.checkpoints, (_p, object) => this.handleCheckpoint(object as Checkpoint));
 
     if (this.level.goal) {
       this.physics.add.overlap(this.player, this.level.goal, () => {
-        this.completeLevel();
+        if (!this.level.goal?.sealed) this.completeLevel();
       });
     }
   }
 
   private bindKeys(): void {
-    this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-P', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-R', () => {
-      // Not while dying: the death/game-over transition owns what happens next.
+    const kb = this.input.keyboard;
+    kb?.on('keydown-ESC', () => this.pauseGame());
+    kb?.on('keydown-P', () => this.pauseGame());
+    kb?.on('keydown-R', () => {
+      // Not while dying: the respawn transition owns what happens next.
       if (!this.finished && !this.dying) this.scene.restart({ levelId: this.levelDef.id });
     });
-    this.input.keyboard?.on('keydown-BACKTICK', () => {
+    kb?.on('keydown-ONE', () => this.drinkPotion('health'));
+    kb?.on('keydown-TWO', () => this.drinkPotion('shield'));
+    kb?.on('keydown-THREE', () => this.drinkPotion('ghost'));
+    kb?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
     });
   }
 
-  /* ------------------------------------------------------- interaction */
+  /* ------------------------------------------------------------ combat */
+
+  private shoot(time: number): void {
+    if (time < this.nextShotAt) return;
+    this.nextShotAt = time + SHOOT_COOLDOWN_MS;
+    const dir = this.player.direction;
+    new Bolt(this, this.player.x + dir * 22, this.player.y + 6, dir);
+    this.player.playAction(PLAYER_ANIM.shoot, 180);
+  }
+
+  private boltHitsEnemy(bolt: Bolt, enemy: Enemy): void {
+    if (bolt.spent || !enemy.alive) return;
+    bolt.consume();
+    const killed = enemy.hit(1, bolt.x - bolt.dir * 20);
+    this.burst(enemy.x, enemy.y, killed ? 0x9a6cff : 0xffffff, killed ? 10 : 4);
+    if (killed) gameState.addScore(enemy.points);
+  }
+
+  private boltSpark(bolt: Bolt): void {
+    if (bolt.spent) return;
+    bolt.stick();
+    this.burst(bolt.x, bolt.y, 0xffe9a8, 3);
+  }
+
+  private handleEnemy(enemy: Enemy): void {
+    if (!enemy.alive || this.dying) return;
+
+    const player = this.player;
+    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 14;
+
+    if (stomping && enemy.stompable) {
+      const killed = enemy.hit(STOMP_DAMAGE, player.x);
+      player.bounce();
+      this.burst(enemy.x, enemy.y, 0x9a6cff, killed ? 10 : 5);
+      this.cameras.main.shake(70, 0.0035);
+      if (killed) gameState.addScore(enemy.points);
+      return;
+    }
+
+    if (this.isPlayerHidden()) return;
+    this.hurtPlayer(enemy.x, enemy.contactDamage);
+  }
+
+  /** Touching a citizen is harmless, but landing on one hurts them. */
+  private handleCitizenTouch(citizen: Citizen): void {
+    const player = this.player;
+    const stomping = player.body.velocity.y > 80 && player.body.bottom <= citizen.body.top + 10;
+    if (!stomping) return;
+    player.bounce();
+    this.harmCitizen(citizen);
+  }
+
+  private harmCitizen(citizen: Citizen): void {
+    if (!citizen.hit()) return;
+    gameState.killCitizen();
+    this.burst(citizen.x, citizen.y, 0xb0a0c0, 8);
+    bus.emit('toast', {
+      text:
+        gameState.citizensKilled === 1
+          ? 'That was an innocent townsperson. Pookie would not like that.'
+          : `Innocents harmed here: ${gameState.citizensKilled}`,
+    });
+  }
+
+  /** Damage from enemies and projectiles. Respects i-frames and the shield potion. */
+  hurtPlayer(fromX: number, amount: number): void {
+    if (this.dying || this.finished) return;
+    if (this.time.now < this.shieldUntil) return;
+    if (!this.player.hurt(fromX, this.time.now)) return;
+    this.burst(this.player.x, this.player.y, 0xff6b6b, 5);
+    this.cameras.main.shake(90, 0.004);
+    if (!gameState.damage(amount)) this.killPlayer();
+  }
+
+  /** Spikes and pits: lose a heart and go back to the last safe ground. */
+  private hazardHit(): void {
+    if (this.dying || this.finished) return;
+    if (this.player.isInvulnerable(this.time.now) && this.player.y <= this.level.heightPx) return;
+    this.cameras.main.shake(120, 0.006);
+    this.burst(this.player.x, Math.min(this.player.y, this.level.heightPx), 0xff6b6b, 6);
+    if (!gameState.damage(1)) {
+      this.killPlayer();
+      return;
+    }
+    this.player.placeAt(this.lastSafe.x, this.lastSafe.y);
+    this.player.grantInvulnerability(900);
+    this.cameras.main.flash(120, 255, 80, 80);
+  }
+
+  /** Remember where the Nerd last stood firmly, for hazard respawns. */
+  private trackSafeGround(delta: number): void {
+    const body = this.player.body;
+    if (!body.blocked.down || this.player.isInvulnerable(this.time.now)) {
+      this.groundedFor = 0;
+      return;
+    }
+    this.groundedFor += delta;
+    // Only trust ground we have stood on for a moment, with solid tiles under
+    // both feet (not the lip of a pit or a moving platform).
+    const below = body.bottom + 4;
+    const firm = this.level.isSolidAt(body.left + 1, below) && this.level.isSolidAt(body.right - 1, below);
+    if (this.groundedFor > 150 && firm) {
+      this.lastSafe = { x: this.player.x, y: this.player.y - 2 };
+    }
+  }
+
+  /* ------------------------------------------------------------- items */
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
@@ -198,24 +372,51 @@ export class GameScene extends Phaser.Scene {
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
-  private handleEnemy(enemy: Enemy): void {
-    if (!enemy.alive) return;
+  private handlePickup(pickup: Pickup): void {
+    if (!pickup.collect()) return;
+    gameState.addPotion(pickup.kind);
+    const names: Record<PotionKind, string> = {
+      health: 'Health Potion (press 1)',
+      shield: 'Invincibility Potion (press 2)',
+      ghost: 'Invisibility Potion (press 3)',
+    };
+    bus.emit('toast', { text: `Got: ${names[pickup.kind]}` });
+    this.burst(pickup.x, pickup.y, 0xffffff, 6);
+  }
 
-    const player = this.player;
-    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
-
-    if (stomping) {
-      enemy.kill();
-      player.bounce();
-      gameState.addScore(enemy.points);
-      this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
-      this.cameras.main.shake(70, 0.0035);
+  private drinkPotion(kind: PotionKind): void {
+    if (this.dying || this.finished || this.scene.isPaused()) return;
+    if (kind === 'health' && gameState.hp >= gameState.maxHp) {
+      bus.emit('toast', { text: 'Already at full health.' });
       return;
     }
+    if (!gameState.usePotion(kind)) return;
+    const now = this.time.now;
+    if (kind === 'health') {
+      gameState.heal(HEAL_AMOUNT);
+      this.burst(this.player.x, this.player.y, 0x7fff9a, 10);
+    } else if (kind === 'shield') {
+      this.shieldUntil = now + POTION_MS.shield;
+      bus.emit('effect:changed', { effect: 'shield', durationMs: POTION_MS.shield });
+    } else {
+      this.ghostUntil = now + POTION_MS.ghost;
+      bus.emit('effect:changed', { effect: 'ghost', durationMs: POTION_MS.ghost });
+    }
+  }
 
-    if (!player.hurt(enemy.x, this.time.now)) return;
-    this.burst(player.x, player.y, 0xff6b6b, 5);
-    if (!gameState.loseLife()) this.gameOver();
+  private updateEffects(time: number): void {
+    const shield = time < this.shieldUntil;
+    this.shieldAura?.setVisible(shield).setPosition(this.player.x, this.player.y + 8);
+    if (shield) this.shieldAura?.setScale(1 + 0.05 * Math.sin(time / 90));
+    this.player.ghostAlpha = time < this.ghostUntil ? 0.35 : 1;
+  }
+
+  private handleCheckpoint(checkpoint: Checkpoint): void {
+    if (!checkpoint.activate()) return;
+    this.respawnPoint = { x: checkpoint.x, y: checkpoint.y - 40 };
+    gameState.heal(gameState.maxHp);
+    bus.emit('toast', { text: 'Lantern lit: you will return here. Health restored.' });
+    this.burst(checkpoint.x, checkpoint.y - 34, 0x7ff5e0, 12);
   }
 
   private handleSpring(spring: Spring): void {
@@ -232,25 +433,24 @@ export class GameScene extends Phaser.Scene {
   private killPlayer(): void {
     if (this.dying || this.finished) return;
     this.dying = true;
-
     this.player.kill();
-    const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
-
-    this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id });
-      else this.gameOver();
-    });
+    this.time.delayedCall(900, () => this.respawnPlayer());
   }
 
-  private gameOver(): void {
+  private respawnPlayer(): void {
     if (this.finished) return;
-    // Freeze input and block restart/pause until the result screen takes over.
-    this.dying = true;
-    this.time.delayedCall(120, () => this.finishRun('gameover'));
+    this.cameras.main.fadeIn(300, 0, 0, 0);
+    this.player.revive(this.respawnPoint.x, this.respawnPoint.y);
+    this.lastSafe = { ...this.respawnPoint };
+    this.shieldUntil = 0;
+    this.ghostUntil = 0;
+    gameState.respawn();
+    input.clearTransient();
+    this.dying = false;
   }
 
-  private completeLevel(): void {
+  completeLevel(): void {
     if (this.finished || this.dying) return;
     this.finished = true;
 
@@ -261,6 +461,7 @@ export class GameScene extends Phaser.Scene {
       coins: gameState.levelCoins,
       score: gameState.levelScore,
     });
+    save.recordKarma(this.levelDef.id, gameState.citizensKilled);
 
     const next = nextLevel(this.levelDef.id);
     if (next) save.unlock(next.id);
@@ -269,26 +470,23 @@ export class GameScene extends Phaser.Scene {
       levelId: this.levelDef.id,
       coins: gameState.levelCoins,
       score: gameState.levelScore,
-      lives: gameState.lives,
     });
 
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
 
-    this.time.delayedCall(550, () => this.finishRun('complete'));
+    this.time.delayedCall(550, () => this.finishRun());
   }
 
-  private finishRun(outcome: RunResult['outcome']): void {
-    if (this.finished && outcome === 'gameover') return;
-    this.finished = true;
-
+  private finishRun(): void {
     const result: RunResult = {
-      outcome,
       levelId: this.levelDef.id,
       coins: gameState.levelCoins,
       score: gameState.levelScore,
       runScore: gameState.score,
-      lives: outcome === 'gameover' ? 0 : gameState.lives,
+      deaths: gameState.deaths,
+      citizensKilled: gameState.citizensKilled,
+      timeSec: Math.round((this.time.now - this.startedAt) / 1000),
     };
 
     this.scene.stop(SCENES.HUD);
@@ -343,7 +541,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
+  burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },

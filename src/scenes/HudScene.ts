@@ -1,11 +1,22 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
-import { TEX } from '@/core/textures';
+import { PH } from '@/core/placeholders';
+import { POTION_TEXTURE } from '@/entities/Pickup';
 import { getLevel } from '@/levels/worlds';
 import type { GameScene } from '@/scenes/GameScene';
-import { gameState } from '@/systems/GameState';
+import { POTION_KINDS, gameState, type PotionKind } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
+
+const BAR_H = 52;
+const SLOT = 40;
+
+interface PotionSlot {
+  frame: Phaser.GameObjects.Rectangle;
+  icon: Phaser.GameObjects.Image;
+  count: Phaser.GameObjects.Text;
+  timer: Phaser.GameObjects.Rectangle;
+}
 
 /**
  * Heads-up display, running as a parallel scene above the game.
@@ -14,14 +25,16 @@ import { TouchControls } from '@/ui/TouchControls';
  * the HUD replaceable: delete this file and the game still runs.
  */
 export class HudScene extends Phaser.Scene {
+  private hearts: Phaser.GameObjects.Image[] = [];
   private coinsText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
-  private livesText!: Phaser.GameObjects.Text;
+  private slots = new Map<PotionKind, PotionSlot>();
   private toast!: Phaser.GameObjects.Text;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
   private toastTimer?: Phaser.Time.TimerEvent;
+  private boss?: { bar: Phaser.GameObjects.Rectangle; name: Phaser.GameObjects.Text; width: number };
 
   constructor() {
     super(SCENES.HUD);
@@ -30,60 +43,61 @@ export class HudScene extends Phaser.Scene {
   create(data: { levelId?: string }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
+    this.hearts = [];
+    this.slots.clear();
+    this.boss = undefined;
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, 54, 0x0b1220, 0.5)
+      .rectangle(0, 0, GAME.WIDTH, BAR_H, 0x120a16, 0.82)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
+    this.add.rectangle(0, BAR_H, GAME.WIDTH, 2, 0xe8b04a, 0.5).setOrigin(0).setDepth(DEPTH.hud - 1);
 
-    this.add.image(30, 27, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
+    for (let i = 0; i < gameState.maxHp; i++) {
+      this.hearts.push(this.add.image(24 + i * 22, 18, PH.heart, 0).setScale(1.25).setDepth(DEPTH.hud));
+    }
 
+    this.add.image(26, 39, PH.coin).setDepth(DEPTH.hud);
     this.coinsText = this.add
-      .text(48, 27, '', { fontFamily: GAME.FONT, fontSize: '18px', color: '#ffe9a8' })
+      .text(40, 39, '', { fontFamily: GAME.FONT, fontSize: '15px', color: '#ffe9a8' })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
-
     this.scoreText = this.add
-      .text(136, 27, '', { fontFamily: GAME.MONO, fontSize: '14px', color: '#dbe7ff' })
+      .text(100, 39, '', { fontFamily: GAME.MONO, fontSize: '13px', color: '#c9b8d8' })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.add
-      .text(GAME.WIDTH / 2, 16, level?.name ?? '', {
+      .text(GAME.WIDTH / 2, BAR_H / 2, level?.name ?? '', {
         fontFamily: GAME.FONT,
-        fontSize: '17px',
+        fontSize: '20px',
+        fontStyle: 'bold',
         color: '#ffffff',
+        stroke: '#1a1020',
+        strokeThickness: 4,
       })
-      .setOrigin(0.5, 0)
-      .setDepth(DEPTH.hud)
-      .setShadow(0, 2, '#00000088', 3);
-
-    this.livesText = this.add
-      .text(GAME.WIDTH - 62, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
-      .setOrigin(1, 0.5)
+      .setOrigin(0.5)
       .setDepth(DEPTH.hud);
 
+    POTION_KINDS.forEach((kind, i) => this.createSlot(kind, GAME.WIDTH - 200 + i * (SLOT + 8), i + 1));
+
     this.add
-      .text(GAME.WIDTH - 24, 27, '❚❚', {
-        fontFamily: GAME.MONO,
-        fontSize: '16px',
-        color: '#ffffff',
-      })
+      .text(GAME.WIDTH - 26, BAR_H / 2, '❚❚', { fontFamily: GAME.MONO, fontSize: '18px', color: '#ffffff' })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.pauseGame());
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 70, '', {
         fontFamily: GAME.FONT,
-        fontSize: '16px',
+        fontSize: '17px',
         color: '#ffffff',
-        backgroundColor: '#0b1220cc',
-        padding: { x: 14, y: 8 },
+        backgroundColor: '#120a16e6',
+        padding: { x: 16, y: 10 },
         align: 'center',
-        wordWrap: { width: 620 },
+        wordWrap: { width: 640 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
@@ -94,7 +108,10 @@ export class HudScene extends Phaser.Scene {
     this.unsubscribers.push(
       bus.on('coins:changed', () => this.refreshStats()),
       bus.on('score:changed', () => this.refreshStats()),
-      bus.on('lives:changed', () => this.refreshStats()),
+      bus.on('hp:changed', ({ hp }) => this.refreshHearts(hp)),
+      bus.on('potions:changed', () => this.refreshPotions()),
+      bus.on('effect:changed', ({ effect, durationMs }) => this.startTimer(effect, durationMs)),
+      bus.on('boss:changed', ({ name, hp, maxHp }) => this.showBoss(name, hp, maxHp)),
       bus.on('toast', ({ text }) => this.showToast(text)),
     );
 
@@ -114,12 +131,100 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
+  private createSlot(kind: PotionKind, x: number, key: number): void {
+    const y = BAR_H / 2;
+    const frame = this.add
+      .rectangle(x, y, SLOT, SLOT, 0x2a1838, 1)
+      .setStrokeStyle(2, 0xe8b04a, 0.7)
+      .setDepth(DEPTH.hud);
+    const icon = this.add.image(x, y - 2, POTION_TEXTURE[kind]).setDepth(DEPTH.hud);
+    this.add
+      .text(x - SLOT / 2 + 3, y - SLOT / 2 + 1, String(key), { fontFamily: GAME.MONO, fontSize: '10px', color: '#c9b8d8' })
+      .setDepth(DEPTH.hud);
+    const count = this.add
+      .text(x + SLOT / 2 - 3, y + SLOT / 2 - 2, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: '#1a1020',
+        strokeThickness: 3,
+      })
+      .setOrigin(1, 1)
+      .setDepth(DEPTH.hud);
+    const timer = this.add
+      .rectangle(x - SLOT / 2, y + SLOT / 2 + 3, SLOT, 3, 0x7ff5e0)
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud)
+      .setVisible(false);
+    this.slots.set(kind, { frame, icon, count, timer });
+  }
+
   private refreshStats(): void {
     this.coinsText.setText(`${gameState.levelCoins}`);
     this.scoreText.setText(`SCORE ${gameState.score}`);
-    const filled = '♥'.repeat(gameState.lives);
-    const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));
-    this.livesText.setText(filled + empty);
+    this.refreshHearts(gameState.hp);
+    this.refreshPotions();
+  }
+
+  private refreshHearts(hp: number): void {
+    this.hearts.forEach((heart, i) => {
+      const full = i < hp;
+      const wasFull = heart.frame.name === '0';
+      heart.setFrame(full ? 0 : 1);
+      if (wasFull && !full) {
+        this.tweens.add({ targets: heart, scale: 1.8, duration: 90, yoyo: true });
+      }
+    });
+  }
+
+  private refreshPotions(): void {
+    for (const [kind, slot] of this.slots) {
+      const n = gameState.potions[kind];
+      slot.count.setText(n > 0 ? `${n}` : '');
+      slot.icon.setAlpha(n > 0 ? 1 : 0.25);
+    }
+  }
+
+  private startTimer(effect: 'shield' | 'ghost', durationMs: number): void {
+    const slot = this.slots.get(effect);
+    if (!slot) return;
+    this.tweens.killTweensOf(slot.timer);
+    slot.timer.setVisible(durationMs > 0).setScale(1, 1);
+    if (durationMs <= 0) return;
+    this.tweens.add({
+      targets: slot.timer,
+      scaleX: 0,
+      duration: durationMs,
+      onComplete: () => slot.timer.setVisible(false),
+    });
+  }
+
+  private showBoss(name: string, hp: number, maxHp: number): void {
+    if (!this.boss) {
+      const width = 420;
+      const y = GAME.HEIGHT - 28;
+      this.add.rectangle(GAME.WIDTH / 2, y, width + 8, 18, 0x120a16, 0.9).setStrokeStyle(2, 0xe8b04a).setDepth(DEPTH.hud);
+      const bar = this.add
+        .rectangle(GAME.WIDTH / 2 - width / 2, y, width, 10, 0xd8303f)
+        .setOrigin(0, 0.5)
+        .setDepth(DEPTH.hud);
+      const label = this.add
+        .text(GAME.WIDTH / 2, y - 20, name, {
+          fontFamily: GAME.FONT,
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: '#ffd2d2',
+          stroke: '#1a1020',
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.hud);
+      this.boss = { bar, name: label, width };
+      this.toast.setY(GAME.HEIGHT - 110);
+    }
+    this.boss.name.setText(name);
+    this.tweens.add({ targets: this.boss.bar, scaleX: Math.max(0, hp / maxHp), duration: 160 });
   }
 
   private showToast(text: string): void {
@@ -127,6 +232,10 @@ export class HudScene extends Phaser.Scene {
     // Cancel the previous toast's fade-out so it cannot cut this one short.
     this.toastTimer?.remove(false);
     this.toastTimer = undefined;
+    if (!text) {
+      this.toast.setAlpha(0);
+      return;
+    }
     this.toast.setText(text).setAlpha(0);
 
     this.tweens.add({

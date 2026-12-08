@@ -4,6 +4,13 @@ import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
+import { ART } from '@/content/art';
+import { Checkpoint } from '@/entities/Checkpoint';
+import { Citizen, type CitizenVariant } from '@/entities/Citizen';
+import { Flyer } from '@/entities/enemies/Flyer';
+import { DECKHAND, HELLGUARD, IMP_JAILER, Patroller } from '@/entities/enemies/Patroller';
+import { Pickup } from '@/entities/Pickup';
+import { POTION_KINDS } from '@/systems/GameState';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -45,41 +52,42 @@ registerEntity('npc.keeper', (scene, spec) => {
   });
 });
 
-/* ------------------------------------------------- PARTICIPANT ZONE ___ */
+/* ---------------------------------------------- Decodify: Rescue Pookie */
 
-// TODO(workshop): register your NPC here (challenge 1).
-// TODO(workshop): register your enemy here (challenge 2).
-// TODO(workshop): register your collectible here (challenge 6).
-//
-// One line each. The walkthroughs are in docs/CHALLENGES.md.
-//
-// Pattern:
-//   import { MyThing } from '@/entities/MyThing';
-//   registerEntity('my.thing', (scene, spec) => new MyThing(scene, spec.x, spec.y));
+registerEntity('enemy.imp', (scene, spec) => new Patroller(scene, spec.x, spec.y, IMP_JAILER));
+registerEntity('enemy.deckhand', (scene, spec) => new Patroller(scene, spec.x, spec.y, DECKHAND));
+registerEntity('enemy.hellguard', (scene, spec) => new Patroller(scene, spec.x, spec.y, HELLGUARD));
+registerEntity('enemy.bat', (scene, spec) => new Flyer(scene, spec.x, spec.y, 'swoop'));
+registerEntity('enemy.gull', (scene, spec) => new Flyer(scene, spec.x, spec.y, 'dive'));
+registerEntity('enemy.emberimp', (scene, spec) => new Flyer(scene, spec.x, spec.y, 'caster'));
 
-/**
- * A second NPC type. Copy this pattern for your own characters.
- *
- *   import { Npc } from '@/entities/Npc';
- *
- *   registerEntity('npc.smith', (scene, spec) =>
- *     new Npc(scene, spec.x, spec.y, {
- *       name: 'Smith',
- *       lines: ['I fix things.', 'Mostly things I broke.'],
- *     }),
- *   );
- *
- * Then in any level JSON:
- *
- *   { "type": "npc.smith", "x": 12, "y": 13 }
- */
+registerEntity('citizen', (scene, spec) => {
+  const variant = Number(spec.variant ?? 0);
+  return new Citizen(scene, spec.x, spec.y, (variant === 1 || variant === 2 ? variant : 0) as CitizenVariant);
+});
 
-/**
- * Your first enemy. Copy `Walker` (src/entities/enemies/Walker.ts) to a new
- * file, change how it moves, then register it here.
- *
- *   import { MySlime } from '@/entities/enemies/MySlime';
- *   registerEntity('enemy.slime', (scene, spec) => new MySlime(scene, spec.x, spec.y));
- */
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 
-// Nothing else needed: importing this file runs the registrations.
+registerEntity('potion', (scene, spec) => {
+  const kind = POTION_KINDS.find((k) => k === spec.kind) ?? 'health';
+  return new Pickup(scene, spec.x, spec.y, kind);
+});
+
+/** Story characters. Each takes its lines from level JSON. */
+const CAST = {
+  'npc.gus': { name: 'Old Gus', texture: ART.gus, idleFrames: [0, 2], flip: false },
+  'npc.mog': { name: 'Mog', texture: ART.mog, idleFrames: [0, 2], flip: false },
+  'npc.pookie': { name: 'Pookie', texture: ART.pookie, idleFrames: [2, 2], flip: true },
+} as const;
+
+for (const [type, cast] of Object.entries(CAST)) {
+  registerEntity(type, (scene, spec) =>
+    new Npc(scene, spec.x, spec.y, {
+      name: cast.name,
+      lines: Array.isArray(spec.lines) ? spec.lines.map(String) : [],
+      texture: cast.texture,
+      idleFrames: [...cast.idleFrames],
+      flip: spec.flip === undefined ? cast.flip : Boolean(spec.flip),
+    }),
+  );
+}
