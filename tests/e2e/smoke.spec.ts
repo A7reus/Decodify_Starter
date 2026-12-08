@@ -66,7 +66,7 @@ test('boots, starts stage 1, and survives movement input', async ({ page }) => {
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('completing stage 1 unlocks stage 3 and Enter starts the next level', async ({ page }) => {
+test('completing stage 1 unlocks stage 2 and Enter starts the next level', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToLevel(page);
 
@@ -97,7 +97,7 @@ test('completing stage 1 unlocks stage 3 and Enter starts the next level', async
   });
 
   expect(result.levelId).toBe('1');
-  expect(result.unlocked).toContain('3');
+  expect(result.unlocked).toContain('2');
   expect(result.best['1']).toBeTruthy();
 
   await page.keyboard.press('Enter');
@@ -105,7 +105,7 @@ test('completing stage 1 unlocks stage 3 and Enter starts the next level', async
     () => {
       const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
       const scene = game.scene.getScene('Game');
-      return game.scene.isActive('Game') && scene?.levelDef?.id === '3';
+      return game.scene.isActive('Game') && scene?.levelDef?.id === '2';
     },
     null,
     { timeout: 8000 },
