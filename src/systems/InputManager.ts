@@ -13,6 +13,14 @@ const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
 
 const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS]);
 
+/**
+ * Key codes Phaser should `preventDefault` (so the page never scrolls).
+ * InputManager must NOT call preventDefault itself: it listens before Phaser,
+ * and Phaser's keyboard ignores events that are already default-prevented,
+ * which silently disabled scene shortcuts on these keys (menu arrows, Space).
+ */
+export const CAPTURED_KEY_CODES = [37, 38, 39, 40, 32, 65, 68, 83, 87, 90];
+
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
@@ -27,7 +35,6 @@ class InputManager {
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
@@ -36,7 +43,6 @@ class InputManager {
 
   private onKeyUp = (event: KeyboardEvent): void => {
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
       this.held.delete(event.code);
     }
   };
