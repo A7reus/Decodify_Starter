@@ -21,12 +21,14 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 | :--- | :--- |
 | Move | `A` / `D` or Left / Right |
 | Jump (hold for higher) | `Space`, `W`, `Z`, or Up |
+| Double jump (once learned) | jump again in mid-air |
 | Shoot the crossbow | `J` or `X` |
 | Grapple hook (once learned) | `K` or `C` near a glowing ring; jump or `K` again to let go |
 | Drink a potion | `1` health, `2` shield, `3` invisibility |
 | Talk | walk up to a character |
 | Pause / restart | `Esc` or `P` / `R` |
 | Mute sound | `M` |
+| Mog's shop (Stage Select, stage clear) | `S` |
 | Unlock all stages (Stage Select) | `U` |
 | Tuning panel | `~` (backtick) |
 
@@ -37,10 +39,10 @@ Touch devices get on-screen buttons automatically.
 | # | Stage | What is new |
 | :-: | :--- | :--- |
 | 1 | **The Dungeon** | Tutorial with Old Gus: movement, the crossbow, lanterns (checkpoints), potions, imp jailers and bats. |
+| 2 | **Elior Forest** | Thornlings you must never stomp, spore shooters that lob arcing spores, mushroom springs up to the canopy, a ravine, and a locked gate whose key hides in a crate. |
 | 3 | **Port City** | Townsfolk to protect, charging deckhands, diving gulls, the open sea, and the boss **Admiral Bilgefang**. Beating him teaches you the **grapple hook**. |
+| 4 | **Mount Zaltana** | Grapple swings over icicle crevasses, rock golems that slam the ground (be in the air when the fists come down), ice-throwing frost wisps, and the harpy boss **General Skarra**. Beating her teaches you the **double jump**. |
 | 5 | **The Capitol** | Lava chasms crossed by swinging between rings, shielded hellguards, fireball-casting ember imps, and the two-phase final boss **Chad, the Demon King**. Pookie waits in a cage behind his throne. |
-
-Stages 2 (Elior Forest) and 4 (Mount Zaltana, with the double jump) are planned. The story and progression already leave room for them.
 
 ## What changed from the starter
 
@@ -50,7 +52,12 @@ Stages 2 (Elior Forest) and 4 (Mount Zaltana, with the double jump) are planned.
 - **Karma.** Citizens and nobles are innocent. Harming them is counted per stage and decides the ending: spare everyone for *The Gentle Hero*, or become *The New Demon King*.
 - **Boss fights.** When you enter an arena, a gate closes behind you and a boss health bar appears.
   - **Bilgefang** throws his anchor on a chain and belly-slams shockwaves.
+  - **Skarra** flings fans of wind blades, dives at you and lands winded (your chance to hit back), and below half health shakes hail loose from the peaks.
   - **Chad** slams fire waves, casts fireball spreads and summons imps. At half health he takes his winged form and dives, rains fire and throws a slow giant orb.
+- **Mog's shop.** Coins carry over between stages. Spend them on artifacts (more hearts, longer invulnerability, stronger bolts, faster reload, speed, coin luck). Some are secretly cursed: the curse only shows once you play with it, and Mog will lift it for a fee.
+- **Props and secrets.** Crates to shoot open, chests, keys and locked gates, levers and pressure plates, signs, and one hidden secret per stage.
+- **Game feel.** Enemies flash white and red and squash when hit, damage numbers pop up, flyers drop out of the sky and land before fading, golems shake the screen, and dust puffs at your feet when you jump and land.
+- **Double jump.** Learned from Skarra; a puff of wind marks the second jump.
 - **Grapple hook.** Swinging is a real pendulum: pump by holding the direction you are swinging in, then let go to keep your momentum. Walls and floors still block you while you swing.
 - **New look.** Everything you see was generated for this game (see credits): characters, enemies, bosses, tilesets, items, effects, HUD parts, exit doors, the logo, painted parallax backgrounds and full-screen illustrations. Tiles autotile from their neighbours. If a sheet is missing, a code-drawn placeholder takes its place, so the game never shows a broken image.
 - **Story.** An illustrated intro tells how Chad ambushed the Nerd and Pookie. The title screen and the kingdom-map stage select use their own illustrations, and each ending has its own final picture.
@@ -72,7 +79,7 @@ Stages 2 (Elior Forest) and 4 (Mount Zaltana, with the double jump) are planned.
 
 ## Notes for judges
 
-- On Stage Select, press **`U`** to unlock every stage. Stage 5 grants the grapple even if you skipped Bilgefang.
+- On Stage Select, press **`U`** to unlock every stage. Stages 4 and 5 grant the abilities you would have learned by then (grapple, double jump), so each stage can be played on its own.
 - `npm run check` passes: identity check, secret scan, level validation, typecheck, unit tests and build. `npm run test:e2e` runs the Playwright smoke and regression tests.
 
 ## Scripts and submission check
