@@ -3,7 +3,7 @@
  * Dev helper: boot the game in headless Chromium, run a little script against
  * `window.__DECODIFY__`, and save a screenshot. Needs `npm run dev` running.
  *
- *   node tools/screenshot.mjs out.png "<js run in page>" [waitMs]
+ *   [SAVE_JSON='{...}'] node tools/screenshot.mjs out.png "<js run in page>" [waitMs]
  *
  * The page script can be async and may use `game`; examples:
  *   "game.scene.start('Game', { levelId: '1' })"
@@ -20,6 +20,10 @@ page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => {
   if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`);
 });
+// SAVE_JSON='{...}' seeds the save file before the game boots.
+if (process.env.SAVE_JSON) {
+  await page.addInitScript((json) => localStorage.setItem('decodify.save.v1', json), process.env.SAVE_JSON);
+}
 await page.goto(url);
 await page.waitForFunction(() => window.__DECODIFY__?.isBooted);
 await page.waitForTimeout(600);
