@@ -1,3 +1,4 @@
+import { ART, ENEMY_FRAMES } from '@/content/art';
 import { ensureLoop } from '@/core/anim';
 import { PH } from '@/core/placeholders';
 import { Enemy } from '@/entities/Enemy';
@@ -21,19 +22,33 @@ export class Flyer extends Enemy {
   private stateUntil = 0;
   private nextShotAt = 0;
   private patrolDir = 1;
+  private readonly drawn: boolean;
+  private readonly flapAnim: string;
 
   constructor(scene: GameScene, x: number, y: number, mode: FlyerMode) {
-    const texture = mode === 'swoop' ? PH.bat : mode === 'dive' ? PH.gull : PH.emberImp;
+    const artKey = mode === 'swoop' ? ART.bat : mode === 'dive' ? ART.gull : undefined;
+    const drawn = !!artKey && scene.textures.exists(artKey);
+    const texture = drawn && artKey ? artKey : mode === 'swoop' ? PH.bat : mode === 'dive' ? PH.gull : PH.emberImp;
     super(scene, x, y, texture, 0);
+    this.drawn = drawn;
     this.mode = mode;
     this.homeX = x;
     this.homeY = y;
     this.hp = mode === 'caster' ? 2 : 1;
     this.points = mode === 'caster' ? 200 : 120;
     this.body.setAllowGravity(false);
-    this.body.setSize(24, 20);
-    this.body.setOffset(8, 10);
-    this.play(ensureLoop(scene, texture, mode === 'caster' ? 4 : 8));
+    if (drawn) {
+      // 64px sheets: the creature is drawn in the bottom half of the frame.
+      this.body.setSize(30, 20);
+      this.body.setOffset(17, 38);
+      this.deadFrame = ENEMY_FRAMES.defeated;
+      this.flapAnim = ensureLoop(scene, texture, 7, [...ENEMY_FRAMES.walk]);
+    } else {
+      this.body.setSize(24, 20);
+      this.body.setOffset(8, 10);
+      this.flapAnim = ensureLoop(scene, texture, mode === 'caster' ? 4 : 8);
+    }
+    this.play(this.flapAnim);
     scene.groups.enemies.add(this);
   }
 
@@ -85,6 +100,11 @@ export class Flyer extends Enemy {
 
   private beginAttack(time: number, dx: number, dy: number, speed: number): void {
     this.aiState = 'attack';
+    if (this.drawn) {
+      this.anims.stop();
+      this.setFrame(ENEMY_FRAMES.attack);
+      this.scene.time.delayedCall(700, () => this.active && this.alive && this.play(this.flapAnim));
+    }
     this.stateUntil = time + 900;
     const len = Math.max(1, Math.hypot(dx, dy));
     this.body.setVelocity((dx / len) * speed, (dy / len) * speed);

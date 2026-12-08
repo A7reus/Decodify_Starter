@@ -23,7 +23,20 @@ export const ART = {
   chad2: 'art-boss-chad2',
   skarra: 'art-boss-skarra',
   portraits: 'art-portraits',
+  imp: 'art-enemy-imp',
+  bat: 'art-enemy-bat',
+  deckhand: 'art-enemy-deckhand',
+  gull: 'art-enemy-gull',
+  thornling: 'art-enemy-thornling',
+  spore: 'art-enemy-spore',
 } as const;
+
+/**
+ * Enemy sheets share one layout: 64x64 frames of walk A, walk B, attack,
+ * defeated, feet on the bottom row.
+ */
+export const ENEMY_FRAMES = { walk: [0, 1], attack: 2, defeated: 3 } as const;
+export const ENEMY_FRAME_SIZE = 64;
 
 /** Tileset texture key for a theme, e.g. `tiles-dungeon`. */
 export function tilesetKey(name: string): string {

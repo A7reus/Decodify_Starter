@@ -1,3 +1,5 @@
+import { ART, ENEMY_FRAMES, ENEMY_FRAME_SIZE } from '@/content/art';
+import { GAME } from '@/config/game';
 import { ensureLoop } from '@/core/anim';
 import { PH } from '@/core/placeholders';
 import { Enemy } from '@/entities/Enemy';
@@ -13,6 +15,15 @@ export interface PatrolConfig {
   chase?: { range: number; speed: number };
   /** Bolts from the side it faces bounce off. */
   shieldFront?: boolean;
+  /** Drawn sheet (enemy layout) and its body; used when the art is loaded. */
+  art?: { key: string; body: PatrolConfig['body'] };
+}
+
+type Body = PatrolConfig['body'];
+
+/** Shift so a sprite with this body stands on the floor of its spawn tile. */
+export function footShift(body: Body, frameHeight: number): number {
+  return GAME.TILE_SIZE / 2 - (body.offsetY + body.height - frameHeight / 2);
 }
 
 /**
@@ -22,16 +33,23 @@ export interface PatrolConfig {
 export class Patroller extends Enemy {
   private dir = -1;
   private readonly config: PatrolConfig;
+  private readonly walkAnim: string;
+  private readonly drawn: boolean;
 
   constructor(scene: GameScene, x: number, y: number, config: PatrolConfig) {
-    super(scene, x, y, config.texture, 0);
+    const art = config.art && scene.textures.exists(config.art.key) ? config.art : undefined;
+    const body = art?.body ?? config.body;
+    super(scene, x, art ? y + footShift(body, ENEMY_FRAME_SIZE) : y, art?.key ?? config.texture, 0);
     this.config = config;
+    this.drawn = !!art;
     this.hp = config.hp;
     this.speed = config.speed;
     this.points = config.points;
-    this.body.setSize(config.body.width, config.body.height);
-    this.body.setOffset(config.body.offsetX, config.body.offsetY);
-    this.play(ensureLoop(scene, config.texture, 5));
+    this.body.setSize(body.width, body.height);
+    this.body.setOffset(body.offsetX, body.offsetY);
+    if (art) this.deadFrame = ENEMY_FRAMES.defeated;
+    this.walkAnim = art ? ensureLoop(scene, art.key, 5, [...ENEMY_FRAMES.walk]) : ensureLoop(scene, config.texture, 5);
+    this.play(this.walkAnim);
     scene.groups.enemies.add(this);
   }
 
@@ -41,6 +59,7 @@ export class Patroller extends Enemy {
 
     const scene = this.scene as GameScene;
     let speed = this.speed;
+    let charging = false;
     const chase = this.config.chase;
     if (chase && scene.player && !scene.isPlayerHidden()) {
       const dx = scene.player.x - this.x;
@@ -48,6 +67,7 @@ export class Patroller extends Enemy {
       if (level && Math.abs(dx) < chase.range) {
         this.dir = Math.sign(dx) || this.dir;
         speed = chase.speed;
+        charging = true;
       }
     }
 
@@ -61,6 +81,12 @@ export class Patroller extends Enemy {
 
     this.setVelocityX(this.dir * speed);
     this.setFlipX(this.dir < 0);
+    if (this.drawn && charging && speed !== this.speed) {
+      this.anims.stop();
+      this.setFrame(ENEMY_FRAMES.attack);
+    } else if (!this.anims.isPlaying) {
+      this.play(this.walkAnim);
+    }
   }
 
   protected override blocksHitFrom(fromX: number): boolean {
@@ -79,7 +105,14 @@ export class Patroller extends Enemy {
 
 const BODY_40 = { width: 24, height: 26, offsetX: 8, offsetY: 13 };
 
-export const IMP_JAILER: PatrolConfig = { texture: PH.imp, hp: 2, speed: 55, points: 100, body: BODY_40 };
+export const IMP_JAILER: PatrolConfig = {
+  texture: PH.imp,
+  hp: 2,
+  speed: 55,
+  points: 100,
+  body: BODY_40,
+  art: { key: ART.imp, body: { width: 22, height: 30, offsetX: 21, offsetY: 33 } },
+};
 
 export const DECKHAND: PatrolConfig = {
   texture: PH.deckhand,
@@ -88,6 +121,7 @@ export const DECKHAND: PatrolConfig = {
   points: 150,
   body: BODY_40,
   chase: { range: 200, speed: 175 },
+  art: { key: ART.deckhand, body: { width: 24, height: 38, offsetX: 20, offsetY: 25 } },
 };
 
 export const HELLGUARD: PatrolConfig = {
