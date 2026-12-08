@@ -1,3 +1,4 @@
+import { footShift } from '@/entities/enemies/Patroller';
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { ART } from '@/content/art';
@@ -29,8 +30,11 @@ export class Citizen extends Phaser.Physics.Arcade.Sprite {
     scene.groups.citizens.add(this);
     this.setDepth(DEPTH.npcs - 1);
     const short = variant === 1;
-    this.body.setSize(18, short ? 26 : 36);
-    this.body.setOffset(23, short ? 37 : 27);
+    const body = { width: 18, height: short ? 26 : 36, offsetX: 23, offsetY: short ? 37 : 27 };
+    this.body.setSize(body.width, body.height);
+    this.body.setOffset(body.offsetX, body.offsetY);
+    // Spawn standing on the tile floor, not sunk into it.
+    this.y += footShift(body, this.height);
     this.walkAnim = ensureLoop(scene, ART.citizens, 4, [variant * 3, variant * 3 + 1]);
     this.scaredFrame = variant * 3 + 2;
     this.play(this.walkAnim);
