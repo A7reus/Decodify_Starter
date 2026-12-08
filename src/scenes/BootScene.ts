@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { ART } from '@/content/art';
-import { ensureLoop } from '@/core/anim';
 import { GAME, SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
@@ -90,92 +89,76 @@ export class TitleScene extends Phaser.Scene {
     // The disarm timer dies with the scene, so never carry an armed reset
     // into a new visit (one R would otherwise erase progress).
     this.resetArmed = false;
-
-    const theme = resolveTheme('capitol');
-    createBackground(this, theme, GAME.WIDTH);
-    // Darken the throne room so the title reads on top of it.
-    this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x0c0610, 0.45).setOrigin(0);
-
     const centerX = GAME.WIDTH / 2;
 
-    // Chad looms on his throne with Pookie beside him: the whole plot in one look.
-    if (this.textures.exists(ART.chad)) {
-      const chad = this.add.sprite(GAME.WIDTH - 150, 330, ART.chad, 0).setScale(1.4).setFlipX(true);
-      chad.play(ensureLoop(this, ART.chad, 2, [0, 1]));
+    if (this.textures.exists(ART.titleBg)) {
+      // The illustration: the Nerd on a cliff, Chad's castle, Pookie in the tower.
+      this.add.image(0, 0, ART.titleBg).setOrigin(0).setDisplaySize(GAME.WIDTH, GAME.HEIGHT);
+    } else {
+      createBackground(this, resolveTheme('capitol'), GAME.WIDTH);
+      this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x0c0610, 0.45).setOrigin(0);
     }
-    if (this.textures.exists(ART.pookie)) {
-      this.add.sprite(GAME.WIDTH - 266, 366, ART.pookie, 0).setScale(1.5);
+    // Bottom shade so the prompts read over the art.
+    this.add.rectangle(0, GAME.HEIGHT - 180, GAME.WIDTH, 180, 0x0c0610, 0.7).setOrigin(0);
+
+    if (this.textures.exists(ART.logo)) {
+      const logo = this.add.image(centerX, 112, ART.logo).setScale(0.82);
+      this.tweens.add({ targets: logo, y: 118, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    } else {
+      this.add
+        .text(centerX, 110, 'DECODIFY', {
+          fontFamily: GAME.FONT,
+          fontSize: '72px',
+          fontStyle: 'bold',
+          color: '#ffe9a8',
+          stroke: '#1a1020',
+          strokeThickness: 10,
+        })
+        .setOrigin(0.5)
+        .setShadow(0, 6, '#00000055', 12);
+      this.add
+        .text(centerX, 172, 'RESCUE POOKIE', {
+          fontFamily: GAME.FONT,
+          fontSize: '22px',
+          fontStyle: 'bold',
+          color: '#ff9a9a',
+          stroke: '#1a1020',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5);
     }
 
     this.add
-      .text(centerX, 150, 'DECODIFY', {
-        fontFamily: GAME.FONT,
-        fontSize: '72px',
-        fontStyle: 'bold',
-        color: '#ffe9a8',
-        stroke: '#1a1020',
-        strokeThickness: 10,
-      })
-      .setOrigin(0.5)
-      .setShadow(0, 6, '#00000055', 12);
-
-    this.add
-      .text(centerX, 214, 'THE NERD STRIKES BACK', {
-        fontFamily: GAME.FONT,
-        fontSize: '22px',
-        fontStyle: 'bold',
-        color: '#ff9a9a',
-        stroke: '#1a1020',
-        strokeThickness: 5,
-      })
-      .setOrigin(0.5);
-
-    this.add
-      .text(170, 250, 'Your brother Chad became the Demon King\nand kidnapped Pookie. Go get her back.\nSpare his people, or don\'t. They\'ll remember.', {
+      .text(centerX, 372, "Your brother Chad became the Demon King and kidnapped Pookie.\nGo get her back. Spare his people, or don't. They'll remember.", {
         fontFamily: GAME.FONT,
         fontSize: '15px',
-        color: '#eadcf5',
+        color: '#f4ecff',
         align: 'center',
         lineSpacing: 4,
       })
       .setOrigin(0.5, 0)
-      .setShadow(0, 2, '#000000', 4);
+      .setShadow(0, 2, '#000000', 6, true, true);
 
-    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
-    hero.play('player-run');
-    this.tweens.add({
-      targets: hero,
-      y: 284,
-      duration: 420,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-
-    this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
+    const prompt = this.add
+      .text(centerX, 432, 'Press ENTER or tap to play', {
         fontFamily: GAME.FONT,
         fontSize: '24px',
         color: '#ffd166',
       })
       .setOrigin(0.5)
       .setShadow(0, 3, '#00000066', 6);
+    this.tweens.add({ targets: prompt, alpha: 0.55, duration: 700, yoyo: true, repeat: -1 });
 
     this.add
-      .text(
-        centerX,
-        444,
-        'A/D move   SPACE jump   J shoot   K grapple   1-3 potions   M mute   ESC pause',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: '#eadcf5',
-        },
-      )
+      .text(centerX, 474, 'A/D move   SPACE jump   J shoot   K grapple   1-3 potions   M mute   ESC pause', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#eadcf5',
+      })
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Decode December 2026   ·   R resets saved progress', {
+      .text(centerX, GAME.HEIGHT - 24, 'Decode December 2026   ·   R resets saved progress', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
@@ -189,7 +172,8 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private play(): void {
-    this.scene.start(SCENES.LEVEL_SELECT);
+    // First visit: tell the story before the stage select.
+    this.scene.start(save.introSeen ? SCENES.LEVEL_SELECT : SCENES.STORY);
   }
 
   private resetProgress(): void {

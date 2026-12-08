@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { ART, ITEM } from '@/content/art';
+import { pickLook } from '@/content/look';
+import { ensureLoop } from '@/core/anim';
 import { PH } from '@/core/placeholders';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -9,21 +12,29 @@ import type { GameScene } from '@/scenes/GameScene';
  * Coins live in `scene.groups.coins`, which the game scene overlaps against
  * the player. Add new collectibles the same way.
  */
-export class Coin extends Phaser.Physics.Arcade.Image {
+export class Coin extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
 
   collected = false;
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, PH.coin);
+    const look = pickLook(scene, ART.items, ITEM.coin, PH.coin);
+    super(scene, x, y, look.key, look.frame);
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
     this.setDepth(DEPTH.items);
     this.body.setAllowGravity(false);
     this.body.setImmovable(true);
-    this.body.setSize(14, 14);
-    this.body.setOffset(1, 1);
+    if (look.art) {
+      // The drawn coin spins: face, quarter turn, edge, quarter turn.
+      this.setScale(0.6);
+      this.body.setSize(26, 26);
+      this.play({ key: ensureLoop(scene, ART.items, 8, [ITEM.coin, ITEM.coinTurn, ITEM.coinEdge, ITEM.coinTurn]), startFrame: Math.floor(Math.random() * 4) });
+    } else {
+      this.body.setSize(14, 14);
+      this.body.setOffset(1, 1);
+    }
 
     scene.groups.coins.add(this);
 

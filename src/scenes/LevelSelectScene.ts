@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ART } from '@/content/art';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
@@ -32,9 +33,15 @@ export class LevelSelectScene extends Phaser.Scene {
     this.cards = [];
     this.selected = 0;
 
-    const theme = resolveTheme('dungeon');
-    createBackground(this, theme, GAME.WIDTH);
-    this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x0c0610, 0.35).setOrigin(0);
+    if (this.textures.exists(ART.worldMap)) {
+      // The kingdom map: dungeon, forest, port, mountain, capitol.
+      this.add.image(0, 0, ART.worldMap).setOrigin(0).setDisplaySize(GAME.WIDTH, GAME.HEIGHT);
+      this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x0c0610, 0.4).setOrigin(0);
+      this.add.rectangle(0, GAME.HEIGHT - 60, GAME.WIDTH, 60, 0x0c0610, 0.75).setOrigin(0);
+    } else {
+      createBackground(this, resolveTheme('dungeon'), GAME.WIDTH);
+      this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x0c0610, 0.35).setOrigin(0);
+    }
 
     this.add
       .text(GAME.WIDTH / 2, 64, 'Choose a Stage', {

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GAME } from '@/config/game';
-import { ART } from '@/content/art';
+import { ART, FX } from '@/content/art';
 import { PH } from '@/core/placeholders';
 import { IMP_JAILER, Patroller } from '@/entities/enemies/Patroller';
 import { Shot } from '@/entities/Shot';
@@ -179,9 +179,14 @@ export class Chad extends Boss {
       scene.time.delayedCall(800, () => {
         if (!this.alive) return;
         const angle = Math.atan2(scene.player.y - this.y, scene.player.x - this.x);
-        new Shot(scene, this.x, this.y, Math.cos(angle) * 140, Math.sin(angle) * 140, { damage: 2, lifeMs: 5000 })
-          .setScale(3)
-          .setTint(0xc060ff);
+        const drawn = scene.textures.exists(ART.fx);
+        const orb = new Shot(scene, this.x, this.y, Math.cos(angle) * 140, Math.sin(angle) * 140, {
+          damage: 2,
+          lifeMs: 5000,
+          ...(drawn ? { texture: ART.fx, frame: FX.orb } : {}),
+        });
+        if (drawn) orb.setScale(1.7);
+        else orb.setScale(3).setTint(0xc060ff);
       });
       this.busyUntil = time + 2200;
     }

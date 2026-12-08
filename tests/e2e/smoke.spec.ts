@@ -39,9 +39,11 @@ async function bootToTitle(page: Page): Promise<void> {
 async function bootToLevel(page: Page): Promise<void> {
   await bootToTitle(page);
 
+  // First visit: the story intro plays; ESC skips it to the stage select.
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(400);
-  expect(await activeScenes(page)).toContain('LevelSelect');
+  await expect.poll(() => activeScenes(page)).toContain('Story');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => activeScenes(page)).toContain('LevelSelect');
 
   await page.keyboard.press('Enter');
   await page.waitForTimeout(700);

@@ -5,6 +5,7 @@ import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
+import { ART, FX, ITEM } from '@/content/art';
 import { createPlayer } from '@/content/player';
 import { Bolt } from '@/entities/Bolt';
 import type { Boss } from '@/entities/bosses/Boss';
@@ -88,7 +89,7 @@ export class GameScene extends Phaser.Scene {
   private shieldUntil = 0;
   private ghostUntil = 0;
   private startedAt = 0;
-  private shieldAura?: Phaser.GameObjects.Arc;
+  private shieldAura?: Phaser.GameObjects.Arc | Phaser.GameObjects.Image;
 
   constructor() {
     super(SCENES.GAME);
@@ -147,9 +148,11 @@ export class GameScene extends Phaser.Scene {
     this.grapple = new Grapple(this, this.player, this.grapplePoints, () => this.hasAbility('grapple'));
     this.lastSafe = { ...spawn };
 
-    this.shieldAura = this.add
-      .circle(spawn.x, spawn.y, 30, 0xffd24a, 0.16)
-      .setStrokeStyle(2, 0xffe48a, 0.8)
+    this.shieldAura = (
+      this.textures.exists(ART.fx)
+        ? this.add.image(spawn.x, spawn.y, ART.fx, FX.shield).setScale(2.2).setAlpha(0.85)
+        : this.add.circle(spawn.x, spawn.y, 30, 0xffd24a, 0.16).setStrokeStyle(2, 0xffe48a, 0.8)
+    )
       .setDepth(DEPTH.player + 1)
       .setVisible(false);
 
@@ -298,6 +301,8 @@ export class GameScene extends Phaser.Scene {
     bolt.consume();
     const killed = enemy.hit(1, bolt.x - bolt.dir * 20);
     this.burst(enemy.x, enemy.y, killed ? 0x9a6cff : 0xffffff, killed ? 10 : 4);
+    this.flashFx(bolt.x, bolt.y, FX.sparkSmall, 1);
+    if (killed) this.flashFx(enemy.x, enemy.y, FX.poof, 1.6);
     sfx.play(killed ? 'kill' : 'hit');
     if (killed) gameState.addScore(enemy.points);
   }
@@ -319,6 +324,7 @@ export class GameScene extends Phaser.Scene {
       player.bounce();
       this.burst(enemy.x, enemy.y, 0x9a6cff, killed ? 10 : 5);
       this.cameras.main.shake(70, 0.0035);
+      this.flashFx(enemy.x, enemy.body.top, killed ? FX.poof : FX.sparkBig, killed ? 1.6 : 1.2);
       sfx.play(killed ? 'kill' : 'stomp');
       if (killed) gameState.addScore(enemy.points);
       return;
@@ -429,6 +435,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'health') {
       gameState.heal(HEAL_AMOUNT);
       this.burst(this.player.x, this.player.y, 0x7fff9a, 10);
+      this.flashFx(this.player.x, this.player.y - 10, FX.heal, 1.8);
     } else if (kind === 'shield') {
       this.shieldUntil = now + POTION_MS.shield;
       bus.emit('effect:changed', { effect: 'shield', durationMs: POTION_MS.shield });
@@ -472,7 +479,37 @@ export class GameScene extends Phaser.Scene {
     this.player.kill();
     this.cameras.main.shake(140, 0.009);
     sfx.play('death');
-    this.time.delayedCall(900, () => this.respawnPlayer());
+    if (!this.textures.exists(ART.gameOver)) {
+      this.time.delayedCall(900, () => this.respawnPlayer());
+      return;
+    }
+    // Out of hearts: a beat on the "knocked out" illustration, then back to the lantern.
+    this.time.delayedCall(600, () => this.showKnockout());
+    this.time.delayedCall(1700, () => this.respawnPlayer());
+  }
+
+  private showKnockout(): void {
+    if (this.finished) return;
+    const art = this.add.image(0, 0, ART.gameOver).setOrigin(0).setDisplaySize(GAME.WIDTH, GAME.HEIGHT);
+    const label = this.add
+      .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 - 20, 'KNOCKED OUT', {
+        fontFamily: GAME.FONT,
+        fontSize: '48px',
+        fontStyle: 'bold',
+        color: '#ff8a8a',
+        stroke: '#1a1020',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5);
+    const sub = this.add
+      .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 + 30, 'Back to the last lantern...', { fontFamily: GAME.FONT, fontSize: '18px', color: '#f4ecff' })
+      .setOrigin(0.5);
+    const parts = [art, label, sub];
+    for (const part of parts) part.setScrollFactor(0).setDepth(DEPTH.overlay + 10).setAlpha(0);
+    this.tweens.add({ targets: parts, alpha: 1, duration: 220 });
+    this.time.delayedCall(1100, () =>
+      this.tweens.add({ targets: parts, alpha: 0, duration: 300, onComplete: () => parts.forEach((x) => x.destroy()) }),
+    );
   }
 
   private respawnPlayer(): void {
@@ -563,6 +600,7 @@ export class GameScene extends Phaser.Scene {
   onBossDefeated(ability: string): void {
     save.unlockAbility(ability);
     sfx.play('boom');
+    this.showRelic(ability === 'doublejump' ? ITEM.relicFeather : ITEM.relicHook);
     this.level.goal?.unseal();
     const names: Record<string, string> = {
       grapple: 'GRAPPLE HOOK learned! Press K near a glowing ring to swing.',
@@ -570,6 +608,27 @@ export class GameScene extends Phaser.Scene {
     };
     bus.emit('toast', { text: names[ability] ?? 'The way is open.' });
     bus.emit('boss:changed', { name: '', hp: 0, maxHp: 0 });
+  }
+
+  /** A one-shot effect frame from the FX sheet that pops and fades. */
+  flashFx(x: number, y: number, frame: number, scale = 1): void {
+    if (!this.textures.exists(ART.fx)) return;
+    const fx = this.add.image(x, y, ART.fx, frame).setDepth(DEPTH.effects).setScale(scale * 0.6);
+    this.tweens.add({ targets: fx, scale, alpha: 0, duration: 380, ease: 'Quad.easeOut', onComplete: () => fx.destroy() });
+  }
+
+  /** The relic a general drops: rises over the Nerd in a golden burst. */
+  private showRelic(itemFrame: number): void {
+    if (!this.textures.exists(ART.items)) return;
+    const x = this.player.x;
+    const y = this.player.y - 70;
+    const rays = this.textures.exists(ART.fx) ? this.add.image(x, y, ART.fx, FX.burst).setScale(3).setDepth(DEPTH.effects) : undefined;
+    const relic = this.add.image(x, y + 30, ART.items, itemFrame).setScale(0.5).setDepth(DEPTH.effects + 1);
+    this.tweens.add({ targets: relic, y, scale: 2, duration: 500, ease: 'Back.easeOut' });
+    if (rays) this.tweens.add({ targets: rays, angle: 90, duration: 2200 });
+    this.time.delayedCall(2200, () => {
+      this.tweens.add({ targets: [relic, rays].filter(Boolean), alpha: 0, duration: 400, onComplete: () => { relic.destroy(); rays?.destroy(); } });
+    });
   }
 
   /** Chad is beaten: the cage opens and the exit leads to the ending. */

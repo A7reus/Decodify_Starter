@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { ART, OBJECT } from '@/content/art';
+import { pickLook } from '@/content/look';
 import { PH } from '@/core/placeholders';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -7,9 +9,12 @@ import type { GameScene } from '@/scenes/GameScene';
 export class Checkpoint extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.StaticBody;
   lit = false;
+  private readonly art: boolean;
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y + GAME.TILE_SIZE / 2, PH.lantern, 0);
+    const look = pickLook(scene, ART.objects, OBJECT.lanternOff, PH.lantern, 0);
+    super(scene, x, y + GAME.TILE_SIZE / 2, look.key, look.frame);
+    this.art = look.art;
     this.setOrigin(0.5, 1);
     scene.add.existing(this);
     scene.physics.add.existing(this, true);
@@ -21,9 +26,9 @@ export class Checkpoint extends Phaser.Physics.Arcade.Sprite {
   activate(): boolean {
     if (this.lit) return false;
     this.lit = true;
-    this.setFrame(1);
+    this.setFrame(this.art ? OBJECT.lanternOn : 1);
     const glow = this.scene.add
-      .circle(this.x, this.y - 34, 26, 0x7ff5e0, 0.18)
+      .circle(this.x + (this.art ? 8 : 0), this.y - (this.art ? 42 : 34), 26, 0x7ff5e0, 0.18)
       .setDepth(DEPTH.items - 2);
     this.scene.tweens.add({ targets: glow, scale: 1.25, alpha: 0.08, duration: 900, yoyo: true, repeat: -1 });
     return true;

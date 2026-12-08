@@ -133,4 +133,5 @@ export const HELLGUARD: PatrolConfig = {
   points: 250,
   body: { width: 28, height: 28, offsetX: 6, offsetY: 11 },
   shieldFront: true,
+  art: { key: ART.hellguard, body: { width: 26, height: 40, offsetX: 19, offsetY: 23 } },
 };

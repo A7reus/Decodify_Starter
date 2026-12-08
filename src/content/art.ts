@@ -29,7 +29,78 @@ export const ART = {
   gull: 'art-enemy-gull',
   thornling: 'art-enemy-thornling',
   spore: 'art-enemy-spore',
+  hellguard: 'art-enemy-hellguard',
+  emberImp: 'art-enemy-emberimp',
+  golem: 'art-enemy-golem',
+  wisp: 'art-enemy-wisp',
+  items: 'art-items',
+  fx: 'art-fx',
+  ui: 'art-ui',
+  artifacts: 'art-artifacts',
+  objects: 'art-objects',
+  doors: 'art-doors',
+  logo: 'art-logo',
+  titleBg: 'art-title-bg',
+  worldMap: 'art-world-map',
+  shopBg: 'art-shop-bg',
+  gameOver: 'art-game-over',
+  story: ['art-story-1', 'art-story-2', 'art-story-3'],
+  endingPacifist: 'art-ending-pacifist',
+  endingMilitarist: 'art-ending-militarist',
 } as const;
+
+/** Frame numbers inside the icon sheets (order from asset-prompts.md). */
+export const ITEM = {
+  potionHealth: 0,
+  potionShield: 1,
+  potionGhost: 2,
+  coin: 3,
+  coinTurn: 4,
+  coinEdge: 5,
+  relicHook: 8,
+  relicFeather: 9,
+} as const;
+export const FX = {
+  bolt: 0,
+  hook: 1,
+  chain: 2,
+  fireball: 3,
+  spore: 4,
+  ice: 5,
+  wind: 6,
+  orb: 7,
+  sparkSmall: 8,
+  sparkBig: 9,
+  dustSmall: 10,
+  dustBig: 11,
+  poof: 12,
+  heal: 13,
+  shield: 14,
+  burst: 15,
+} as const;
+export const UI = {
+  heart: 0,
+  heartHalf: 1,
+  heartEmpty: 2,
+  slot: 4,
+  slotActive: 5,
+  barLeft: 8,
+  barMid: 9,
+  barRight: 10,
+  barFill: 11,
+  panel: 12,
+  continue: 15,
+} as const;
+export const OBJECT = {
+  lanternOff: 0,
+  lanternOn: 1,
+  ring: 2,
+  ringDim: 3,
+  cage: 9,
+  sign: 12,
+} as const;
+/** Exit door per theme, in `doors.png`. */
+export const DOOR_FRAME: Record<string, number> = { dungeon: 0, forest: 1, port: 2, mountain: 3, capitol: 4 };
 
 /**
  * Enemy sheets share one layout: 64x64 frames of walk A, walk B, attack,
@@ -69,9 +140,9 @@ export function isManifest(value: unknown): value is Manifest {
   });
 }
 
-/** `hero.png` → `art-hero`. */
+/** `hero.png` → `art-hero`, `story-1.jpg` → `art-story-1`. */
 export function keyForFile(file: string): string {
-  return `art-${file.replace(/\.png$/, '')}`;
+  return `art-${file.replace(/\.(png|jpg)$/, '')}`;
 }
 
 /** Queue the manifest, then every sheet it lists. Call from `preload()`. */

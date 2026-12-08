@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { ART, FX } from '@/content/art';
+import { pickLook } from '@/content/look';
 import { PH } from '@/core/placeholders';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -13,13 +15,15 @@ export class Bolt extends Phaser.Physics.Arcade.Image {
   readonly dir: number;
 
   constructor(scene: GameScene, x: number, y: number, dir: number) {
-    super(scene, x, y, PH.bolt);
+    const look = pickLook(scene, ART.fx, FX.bolt, PH.bolt);
+    super(scene, x, y, look.key, look.frame);
     this.dir = dir;
     scene.add.existing(this);
     scene.physics.add.existing(this);
     scene.groups.bolts.add(this);
     this.setDepth(DEPTH.effects - 2);
-    this.setFlipX(dir > 0);
+    // The drawn bolt points right; the placeholder points left.
+    this.setFlipX(look.art ? dir < 0 : dir > 0);
     this.body.setAllowGravity(false);
     this.body.setSize(14, 4);
     this.body.setVelocityX(dir * BOLT_SPEED);

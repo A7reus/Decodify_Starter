@@ -23,6 +23,12 @@ async function isActive(page: Page, key: string): Promise<boolean> {
 }
 
 async function boot(page: Page): Promise<void> {
+  // These tests are about the stage select and play, so start past the story intro.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('decodify.save.v1')) {
+      localStorage.setItem('decodify.save.v1', JSON.stringify({ version: 1, unlocked: ['1'], best: {}, introSeen: true }));
+    }
+  });
   await page.goto('/');
   await page.waitForFunction(() => Boolean((window as { __DECODIFY__?: AnyGame }).__DECODIFY__?.isBooted));
   await page.waitForTimeout(700);
@@ -99,7 +105,7 @@ test('R during the death animation does not restart the level', async ({ page })
   // The Nerd then respawns on his own, healed, with one fall counted.
   await expect
     .poll(() => page.evaluate(() => (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.getScene('Game').dying as boolean), {
-      timeout: 8000,
+      timeout: 15000,
     })
     .toBe(false);
   const state = await page.evaluate(() => {

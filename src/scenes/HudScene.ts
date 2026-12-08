@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { PH } from '@/core/placeholders';
-import { POTION_TEXTURE } from '@/entities/Pickup';
+import { ART, ITEM, UI } from '@/content/art';
+import { pickLook } from '@/content/look';
+import { potionLook } from '@/entities/Pickup';
 import { getLevel } from '@/levels/worlds';
 import type { GameScene } from '@/scenes/GameScene';
 import { POTION_KINDS, gameState, type PotionKind } from '@/systems/GameState';
@@ -34,7 +36,9 @@ export class HudScene extends Phaser.Scene {
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
   private toastTimer?: Phaser.Time.TimerEvent;
-  private boss?: { bar: Phaser.GameObjects.Rectangle; name: Phaser.GameObjects.Text; frame: Phaser.GameObjects.Rectangle; width: number };
+  private boss?: { bar: Phaser.GameObjects.Rectangle; name: Phaser.GameObjects.Text; frame: Phaser.GameObjects.Container; width: number };
+  /** Heart frames: full and empty (drawn UI sheet or placeholder). */
+  private heartFrames = { full: 0, empty: 1 };
 
   constructor() {
     super(SCENES.HUD);
@@ -54,11 +58,20 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud - 1);
     this.add.rectangle(0, BAR_H, GAME.WIDTH, 2, 0xe8b04a, 0.5).setOrigin(0).setDepth(DEPTH.hud - 1);
 
+    const heart = pickLook(this, ART.ui, UI.heart, PH.heart, 0);
+    this.heartFrames = heart.art ? { full: UI.heart, empty: UI.heartEmpty } : { full: 0, empty: 1 };
     for (let i = 0; i < gameState.maxHp; i++) {
-      this.hearts.push(this.add.image(24 + i * 22, 18, PH.heart, 0).setScale(1.25).setDepth(DEPTH.hud));
+      this.hearts.push(
+        this.add
+          .image(24 + i * 24, 17, heart.key, heart.frame)
+          .setScale(heart.art ? 0.7 : 1.25)
+          .setDepth(DEPTH.hud),
+      );
     }
+    this.hearts.forEach((h) => h.setData('base', h.scale));
 
-    this.add.image(26, 39, PH.coin).setDepth(DEPTH.hud);
+    const coin = pickLook(this, ART.items, ITEM.coin, PH.coin);
+    this.add.image(26, 39, coin.key, coin.frame).setScale(coin.art ? 0.55 : 1).setDepth(DEPTH.hud);
     this.coinsText = this.add
       .text(40, 39, '', { fontFamily: GAME.FONT, fontSize: '15px', color: '#ffe9a8' })
       .setOrigin(0, 0.5)
@@ -137,7 +150,16 @@ export class HudScene extends Phaser.Scene {
       .rectangle(x, y, SLOT, SLOT, 0x2a1838, 1)
       .setStrokeStyle(2, 0xe8b04a, 0.7)
       .setDepth(DEPTH.hud);
-    const icon = this.add.image(x, y - 2, POTION_TEXTURE[kind]).setDepth(DEPTH.hud);
+    if (this.textures.exists(ART.ui)) {
+      // Drawn slot frame on top of the plain one.
+      frame.setFillStyle(0x2a1838, 0).setStrokeStyle(0);
+      this.add.image(x, y, ART.ui, UI.slot).setDisplaySize(SLOT + 4, SLOT + 4).setDepth(DEPTH.hud);
+    }
+    const look = potionLook(this, kind);
+    const icon = this.add
+      .image(x, y - 1, look.key, look.frame)
+      .setScale(look.art ? 0.9 : 1)
+      .setDepth(DEPTH.hud);
     this.add
       .text(x - SLOT / 2 + 3, y - SLOT / 2 + 1, String(key), { fontFamily: GAME.MONO, fontSize: '10px', color: '#c9b8d8' })
       .setDepth(DEPTH.hud);
@@ -170,10 +192,11 @@ export class HudScene extends Phaser.Scene {
   private refreshHearts(hp: number): void {
     this.hearts.forEach((heart, i) => {
       const full = i < hp;
-      const wasFull = heart.frame.name === '0';
-      heart.setFrame(full ? 0 : 1);
+      const wasFull = heart.frame.name === String(this.heartFrames.full);
+      heart.setFrame(full ? this.heartFrames.full : this.heartFrames.empty);
       if (wasFull && !full) {
-        this.tweens.add({ targets: heart, scale: 1.8, duration: 90, yoyo: true });
+        const base = (heart.getData('base') as number) ?? 1;
+        this.tweens.add({ targets: heart, scale: base * 1.45, duration: 90, yoyo: true });
       }
     });
   }
@@ -209,11 +232,17 @@ export class HudScene extends Phaser.Scene {
     if (!this.boss) {
       const width = 420;
       const y = GAME.HEIGHT - 28;
-      const frame = this.add.rectangle(GAME.WIDTH / 2, y, width + 8, 18, 0x120a16, 0.9).setStrokeStyle(2, 0xe8b04a).setDepth(DEPTH.hud);
+      const frame = this.add.container(0, 0).setDepth(DEPTH.hud);
+      frame.add(this.add.rectangle(GAME.WIDTH / 2, y, width + 8, 18, 0x120a16, 0.9).setStrokeStyle(2, 0xe8b04a));
+      if (this.textures.exists(ART.ui)) {
+        // Ornate horned end caps from the UI sheet.
+        frame.add(this.add.image(GAME.WIDTH / 2 - width / 2 - 14, y, ART.ui, UI.barLeft).setScale(1.2));
+        frame.add(this.add.image(GAME.WIDTH / 2 + width / 2 + 14, y, ART.ui, UI.barRight).setScale(1.2));
+      }
       const bar = this.add
         .rectangle(GAME.WIDTH / 2 - width / 2, y, width, 10, 0xd8303f)
         .setOrigin(0, 0.5)
-        .setDepth(DEPTH.hud);
+        .setDepth(DEPTH.hud + 1);
       const label = this.add
         .text(GAME.WIDTH / 2, y - 20, name, {
           fontFamily: GAME.FONT,
