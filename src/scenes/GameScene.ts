@@ -538,6 +538,9 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: bars, alpha: 1, duration: 300 });
     // Shove the player off the wall if they stood on its column.
     if (this.player.x < x + size + 12) this.player.x = x + size + 14;
+    // A fall during the fight must not respawn outside the sealed wall.
+    this.respawnPoint = { x: x + size * 2.5, y: this.player.y };
+    this.lastSafe = { ...this.respawnPoint };
   }
 
   /** A general falls: learn their technique and open the way out. */
