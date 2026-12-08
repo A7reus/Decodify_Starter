@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { ART } from '@/content/art';
+import { ensureLoop } from '@/core/anim';
 import { GAME, SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
@@ -89,30 +91,55 @@ export class TitleScene extends Phaser.Scene {
     // into a new visit (one R would otherwise erase progress).
     this.resetArmed = false;
 
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('capitol');
     createBackground(this, theme, GAME.WIDTH);
+    // Darken the throne room so the title reads on top of it.
+    this.add.rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x0c0610, 0.45).setOrigin(0);
 
     const centerX = GAME.WIDTH / 2;
+
+    // Chad looms on his throne with Pookie beside him: the whole plot in one look.
+    if (this.textures.exists(ART.chad)) {
+      const chad = this.add.sprite(GAME.WIDTH - 150, 330, ART.chad, 0).setScale(1.4).setFlipX(true);
+      chad.play(ensureLoop(this, ART.chad, 2, [0, 1]));
+    }
+    if (this.textures.exists(ART.pookie)) {
+      this.add.sprite(GAME.WIDTH - 266, 366, ART.pookie, 0).setScale(1.5);
+    }
 
     this.add
       .text(centerX, 150, 'DECODIFY', {
         fontFamily: GAME.FONT,
         fontSize: '72px',
         fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#1b2430',
+        color: '#ffe9a8',
+        stroke: '#1a1020',
         strokeThickness: 10,
       })
       .setOrigin(0.5)
       .setShadow(0, 6, '#00000055', 12);
 
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
+      .text(centerX, 214, 'THE NERD STRIKES BACK', {
         fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
+        fontSize: '22px',
+        fontStyle: 'bold',
+        color: '#ff9a9a',
+        stroke: '#1a1020',
+        strokeThickness: 5,
       })
       .setOrigin(0.5);
+
+    this.add
+      .text(170, 250, 'Your brother Chad became the Demon King\nand kidnapped Pookie. Go get her back.\nSpare his people, or don\'t. They\'ll remember.', {
+        fontFamily: GAME.FONT,
+        fontSize: '15px',
+        color: '#eadcf5',
+        align: 'center',
+        lineSpacing: 4,
+      })
+      .setOrigin(0.5, 0)
+      .setShadow(0, 2, '#000000', 4);
 
     const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
     hero.play('player-run');
@@ -138,17 +165,17 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        'A/D move   SPACE jump   J shoot   K grapple   1-3 potions   M mute   ESC pause',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
-          color: '#dbe7ff',
+          color: '#eadcf5',
         },
       )
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
+      .text(centerX, GAME.HEIGHT - 28, 'Decode December 2026   ·   R resets saved progress', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
@@ -171,7 +198,7 @@ export class TitleScene extends Phaser.Scene {
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
       this.time.delayedCall(2500, () => {
         this.resetArmed = false;
-        this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
+        this.footer.setText('Decode December 2026   ·   R resets saved progress').setColor('#c9d6e8');
       });
       return;
     }
