@@ -22,6 +22,8 @@ export interface SaveData {
   karma?: Record<string, number>;
   /** Techniques learned from defeated generals (grapple, doublejump). */
   abilities?: string[];
+  /** The story intro has been shown once. */
+  introSeen?: boolean;
 }
 
 const DEFAULT_UNLOCKED = ['1'];
@@ -75,6 +77,7 @@ export class SaveManager {
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
       karma: raw.karma && typeof raw.karma === 'object' ? raw.karma : {},
       abilities: Array.isArray(raw.abilities) ? raw.abilities.filter((a) => typeof a === 'string') : [],
+      introSeen: raw.introSeen === true,
     };
   }
 
@@ -94,6 +97,7 @@ export class SaveManager {
       best: { ...this.data.best },
       karma: { ...this.data.karma },
       abilities: [...(this.data.abilities ?? [])],
+      introSeen: this.data.introSeen === true,
     };
   }
 
@@ -137,6 +141,16 @@ export class SaveManager {
   unlockAbility(ability: string): void {
     if (this.hasAbility(ability)) return;
     this.data.abilities = [...(this.data.abilities ?? []), ability];
+    this.persist();
+  }
+
+  get introSeen(): boolean {
+    return this.data.introSeen === true;
+  }
+
+  markIntroSeen(): void {
+    if (this.data.introSeen) return;
+    this.data.introSeen = true;
     this.persist();
   }
 
