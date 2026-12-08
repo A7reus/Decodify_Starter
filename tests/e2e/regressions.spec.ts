@@ -165,3 +165,30 @@ test('pause is ignored while dying and the pause overlay draws above the HUD', a
   expect(await isActive(page, 'Pause')).toBe(false);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('the Nerd spawns standing on the floor, not sunk into it', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page);
+  for (const id of ['1', '2', '3', '4', '5']) {
+    await page.evaluate((levelId) => (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.start('Game', { levelId }), id);
+    // Feet on the top face of the start tile's floor, once he has settled.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const scene = (window as { __DECODIFY__?: AnyGame }).__DECODIFY__.scene.getScene('Game');
+            const p = scene.player;
+            if (!p?.body.blocked.down) return 'airborne';
+            const start = scene.levelDef.playerStart;
+            // First solid tile below the start tile.
+            let row = start.y + 1;
+            while (row < 40 && !scene.level.isSolidAt(start.x * 32 + 16, row * 32 + 16)) row++;
+            const floorTop = row * 32;
+            return Math.round(p.body.bottom) === floorTop ? 'ok' : `feet at ${p.body.bottom}, floor at ${floorTop}`;
+          }),
+        { timeout: 10_000 },
+      )
+      .toBe('ok');
+  }
+  expect(errors, errors.join('\n')).toEqual([]);
+});
