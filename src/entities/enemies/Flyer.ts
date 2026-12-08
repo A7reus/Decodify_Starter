@@ -32,6 +32,7 @@ export class Flyer extends Enemy {
     super(scene, x, y, texture, 0);
     this.drawn = drawn;
     this.mode = mode;
+    this.fallOnDeath = true;
     this.homeX = x;
     this.homeY = y;
     this.hp = mode === 'caster' ? 2 : 1;
