@@ -6,7 +6,7 @@
  */
 
 /** The kinds of tile the level loader understands. */
-export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
+export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring' | 'wall' | 'deco';
 
 /** A point in **tile** units (fractional values are allowed). */
 export interface TilePoint {
@@ -49,7 +49,15 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName =
+  | 'meadow'
+  | 'cave'
+  | 'dusk'
+  | 'dungeon'
+  | 'forest'
+  | 'port'
+  | 'mountain'
+  | 'capitol';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -58,6 +66,14 @@ export interface Theme {
   hillNear: number;
   cloud: number;
   accent: number;
+  /** Tileset name (`tiles-<name>.png` from the art pipeline). */
+  tiles?: string;
+  /** Tileset to borrow, tinted, while this theme's own art is missing. */
+  tilesFallback?: { name: string; tint: number };
+  /** Placeholder backdrop while no far-background art exists. */
+  backdrop?: 'hills' | 'wall';
+  /** Show clouds and the sun disc (outdoor levels). */
+  outdoor?: boolean;
 }
 
 /** Payloads for the global event bus. Add your own events here. */
