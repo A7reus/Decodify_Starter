@@ -326,6 +326,27 @@ def process_portraits(raw: Path, out_dir: Path) -> dict | None:
     return {'frame': [size, size], 'frames': cols * rows}
 
 
+BAYER4 = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16
+
+
+def soften_top_edge(arr: np.ndarray, fade: int = 56) -> None:
+    """Some near layers arrive as an opaque slab with a ruler-straight top
+    edge, which reads as a band across the sky. Dither it in (ordered dither
+    keeps the alpha binary, so it still looks like pixel art)."""
+    alpha = arr[..., 3]
+    rows = np.nonzero(alpha.any(axis=1))[0]
+    if rows.size == 0:
+        return
+    top = int(rows[0])
+    if (alpha[top] > 0).mean() < 0.9:
+        return  # already a ragged silhouette
+    h, w = alpha.shape
+    for y in range(top, min(h, top + fade)):
+        level = (y - top + 1) / fade
+        mask = BAYER4[y % 4][np.arange(w) % 4] < level
+        alpha[y] = np.where(mask, alpha[y], 0)
+
+
 def process_background(src_name: str, out_name: str, raw: Path, out_dir: Path) -> dict | None:
     src = raw / src_name
     if not src.exists():
@@ -334,6 +355,7 @@ def process_background(src_name: str, out_name: str, raw: Path, out_dir: Path) -
     arr = np.array(img)
     # Harden the alpha of near layers so edges stay crisp pixel art.
     arr[..., 3] = np.where(arr[..., 3] > 128, 255, 0).astype(np.uint8)
+    soften_top_edge(arr)
     Image.fromarray(quantize(arr, 96)).save(out_dir / out_name, optimize=True)
     return {'frame': list(BG_SIZE), 'frames': 1}
 
